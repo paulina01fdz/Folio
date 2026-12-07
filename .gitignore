@@ -1,0 +1,37 @@
+# Dependencias
+node_modules/
+**/node_modules/
+
+# Builds
+dist/
+**/dist/
+dist-android/
+**/dist-android/
+
+# Expo / React Native
+.expo/
+**/.expo/
+mobile/android/
+mobile/ios/
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Vercel
+.vercel/
+
+# Temporales y logs
+.tmp/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Sistema / editor
+.DS_Store
+.vscode/
+.idea/
+*.tsbuildinfo
