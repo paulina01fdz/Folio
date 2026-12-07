@@ -58,7 +58,7 @@ La app móvil se compila con Expo/EAS o localmente. Consulta `mobile/README.md` 
 
 ## Despliegue web + Android
 
-1. **Android (nube, recomendado para no cargar el PC):**
+1. **Android (nube):**
    ```bash
    cd mobile
    npx eas-cli login
