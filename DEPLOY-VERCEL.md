@@ -2,6 +2,13 @@
 
 Documento de referencia para publicar Folio, actualizar el APK del QR y entender qué hay construido, con qué stack y con qué “skills”.
 
+> **Estado actual:** desplegado en producción.
+>
+> - URL: **https://folio-hazel-iota.vercel.app**
+> - Proyecto Vercel: `paulinas-projects-818b1510/folio`
+> - APK servido: `37.681.102 bytes`, SHA-256 `e02b3f67…0468c`
+> - Rutas verificadas: `/`, `/portfolio`, `/simulator`, `/portal`, `/conceptos`, `/apk/folio-mobile.apk`
+
 ---
 
 ## 1. Qué se despliega (y qué no)
