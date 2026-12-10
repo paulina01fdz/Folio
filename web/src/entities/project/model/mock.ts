@@ -7,9 +7,9 @@ export const defaultProject: Project = {
   concept: 'Retrato editorial con contraste suave, acentos ámbar y sombras cinematográficas.',
   palette: ['#1C1714', '#E8D8C3', '#C89B6D', '#8A5A44', '#F5F1EA'],
   lights: [
-    { id: 'key', type: 'key', enabled: true, intensity: 2.4, color: '#ffd7a8', temperature: 4200, x: 2.5, y: 3.2, z: 2.2, angle: -28 },
-    { id: 'fill', type: 'fill', enabled: true, intensity: 1.1, color: '#cfe3ff', temperature: 5600, x: -2.8, y: 2.2, z: 2.4, angle: 24 },
-    { id: 'rim', type: 'rim', enabled: true, intensity: 1.8, color: '#ffb36b', temperature: 3600, x: 0.2, y: 3.4, z: -3.2, angle: 12 },
+    { id: 'key', type: 'key', enabled: true, intensity: 2.4, color: '#ffd7a8', temperature: 4200, x: 2.5, y: 3.2, z: 2.2, angle: 34 },
+    { id: 'fill', type: 'fill', enabled: true, intensity: 1.1, color: '#cfe3ff', temperature: 5600, x: -2.8, y: 2.2, z: 2.4, angle: 52 },
+    { id: 'rim', type: 'rim', enabled: true, intensity: 1.8, color: '#ffb36b', temperature: 3600, x: 0.2, y: 3.4, z: -3.2, angle: 24 },
   ],
   moodboard: [
     { id: 'm1', title: 'Luz lateral', image: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=900&q=80', note: 'Sombra suave sobre mejilla.' },

@@ -77,8 +77,8 @@ export function PortfolioPage() {
                 aria-pressed={isActive}
                 className={`rounded-full border px-4 py-2 text-xs uppercase tracking-[.14em] transition ${
                   isActive
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[#1a1410]'
-                    : 'border-[var(--line)] text-[var(--muted)] hover:border-[rgba(200,155,109,.55)] hover:text-[var(--text)]'
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'border-[var(--line)] text-[var(--muted)] hover:border-[rgba(245,158,11,.55)] hover:text-[var(--text)]'
                 }`}
               >
                 {category}
@@ -103,7 +103,7 @@ export function PortfolioPage() {
             <h2 className="editorial-serif mt-3 text-4xl leading-tight md:text-5xl">
               Una mirada que se construye antes del disparo.
             </h2>
-            <blockquote className="mt-8 border-l border-[rgba(200,155,109,.5)] pl-5 text-lg leading-relaxed text-[var(--accent-2)]">
+            <blockquote className="mt-8 border-l border-[rgba(245,158,11,.5)] pl-5 text-lg leading-relaxed text-[var(--accent-2)]">
               “{portfolioProfile.quote}”
             </blockquote>
             <div className="mt-8 flex flex-wrap gap-2">
@@ -138,7 +138,7 @@ export function PortfolioPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-20">
-        <div className="relative overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[linear-gradient(135deg,rgba(200,155,109,.18),rgba(18,16,14,.2)_55%),var(--panel)] p-7 md:p-12">
+        <div className="relative overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[linear-gradient(135deg,rgba(245,158,11,.18),rgba(10,11,13,.2)_55%),var(--panel)] p-7 md:p-12">
           <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[var(--accent)] opacity-15 blur-3xl" />
           <div className="relative flex flex-col justify-between gap-8 md:flex-row md:items-end">
             <div>
@@ -165,10 +165,10 @@ export function PortfolioPage() {
               </div>
             </div>
             <div className="flex shrink-0 flex-col gap-2 text-sm">
-              <Link to="/simulator" className="accent">
+              <Link to="/simulator" className="accent inline-flex min-h-6 items-center">
                 Probar el simulador 3D →
               </Link>
-              <Link to="/portal" className="accent">
+              <Link to="/portal" className="accent inline-flex min-h-6 items-center">
                 Explorar el portal editorial →
               </Link>
             </div>

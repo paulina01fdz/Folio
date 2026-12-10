@@ -18,8 +18,8 @@ export function EditorialGallery() {
       {photos.map((photo) => {
         const cropCls = crops.find((c) => c.id === photo.crop)?.cls ?? 'aspect-[4/5]'
         return (
-          <article key={photo.id} className={`panel overflow-hidden rounded-3xl transition ${photo.selected ? 'ring-1 ring-[rgba(200,155,109,.7)]' : ''}`}>
-            <div className={`overflow-hidden bg-[#0f0d0b] ${cropCls}`}>
+          <article key={photo.id} className={`panel overflow-hidden rounded-3xl transition ${photo.selected ? 'ring-1 ring-[rgba(245,158,11,.7)]' : ''}`}>
+            <div className={`overflow-hidden bg-[#0d0f12] ${cropCls}`}>
               <img src={photo.src} alt={photo.title} className="h-full w-full object-cover transition duration-500 hover:scale-[1.02]" loading="lazy" />
             </div>
             <div className="p-4">
@@ -35,7 +35,7 @@ export function EditorialGallery() {
               <div className="mt-3 flex items-center justify-between">
                 <div className="flex gap-1">
                   {[1,2,3,4,5].map((r) => (
-                    <button key={r} onClick={() => ratePhoto(photo.id, r)} className={`text-lg leading-none ${r <= photo.rating ? 'text-[var(--accent)]' : 'text-[rgba(232,216,195,.25)]'}`}>★</button>
+                    <button key={r} onClick={() => ratePhoto(photo.id, r)} className={`text-lg leading-none ${r <= photo.rating ? 'text-[var(--accent)]' : 'text-[rgba(255,255,255,.22)]'}`}>★</button>
                   ))}
                 </div>
                 <div className="flex gap-1">

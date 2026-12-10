@@ -11,7 +11,7 @@ export function ClientReview() {
           <h2 className="editorial-serif mt-2 text-3xl md:text-4xl">{project.name} — Selección cliente</h2>
           <p className="muted mt-1 text-sm">{project.client} · {selected.length} fotos seleccionadas · paleta {project.palette.join(' ')}</p>
         </div>
-        <div className="rounded-full border border-[rgba(200,155,109,.45)] px-4 py-2 text-sm text-[var(--accent)]">Estado: Pendiente de aprobación</div>
+        <div className="rounded-full border border-[rgba(245,158,11,.45)] px-4 py-2 text-sm text-[var(--accent)]">Estado: Pendiente de aprobación</div>
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {selected.map((photo) => (

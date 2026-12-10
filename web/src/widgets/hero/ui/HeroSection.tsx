@@ -7,6 +7,27 @@ import { AvatarScene } from './AvatarScene'
 
 const AUTO_ADVANCE_MS = 6500
 
+function pad(value: number) {
+  return String(value).padStart(2, '0')
+}
+
+function ArrowRight({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.5"
+    >
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  )
+}
+
 export function HeroSection() {
   const [activeIndex, setActiveIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -24,95 +45,167 @@ export function HeroSection() {
   }, [activeIndex, paused])
 
   return (
-    <section className="grid-bg relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(200,155,109,.18),transparent_55%)]" />
-      <div className="relative mx-auto grid max-w-7xl gap-10 px-5 py-20 md:grid-cols-[1.1fr_.9fr] md:px-8 md:py-28">
+    <section className="hero-atmosphere relative overflow-hidden border-b border-[var(--line)]">
+      <div aria-hidden="true" className="grid-lines pointer-events-none absolute inset-0" />
+
+      <div className="container-page relative grid gap-12 pb-16 pt-12 md:pt-16 lg:grid-cols-[1.02fr_.98fr] lg:items-center lg:gap-16 lg:pb-24 lg:pt-20">
         <div>
-          <p className="section-label">E-work integral para fotógrafos</p>
-          <h1 className="editorial-serif mt-4 max-w-3xl text-5xl leading-[0.95] md:text-7xl">
-            Planifica la luz. <span className="accent">Entrega</span> la historia.
+          <span className="section-label animate-fade-up">E-work integral para fotógrafos</span>
+
+          <h1 className="editorial-serif animate-fade-up mt-5 text-[clamp(2.25rem,7vw,4rem)] leading-[0.93] tracking-[-0.025em] [animation-delay:60ms] lg:text-[clamp(2.5rem,4.2vw,4.1rem)]">
+            Planifica la luz.
+            <br />
+            <span className="text-[var(--accent)]">Entrega</span> la historia.
           </h1>
-          <p className="muted mt-6 max-w-2xl text-lg leading-relaxed">
-            Folio unifica preproducción 3D, moodboard, revisión editorial y conexión móvil en un solo espacio de trabajo visual, listo para llevar del estudio a la entrega.
+
+          <p className="muted animate-fade-up mt-6 max-w-xl text-base leading-relaxed [animation-delay:120ms] md:text-lg">
+            Folio unifica preproducción 3D, moodboard, revisión editorial y conexión móvil en un solo
+            espacio de trabajo visual, listo para llevar del estudio a la entrega.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/simulator" className="btn btn-primary" onClick={() => applyHeroProject(active)}>
+
+          <div className="animate-fade-up mt-8 flex flex-col gap-3 [animation-delay:180ms] sm:flex-row sm:flex-wrap">
+            <Link
+              to="/simulator"
+              className="btn btn-primary group"
+              onClick={() => applyHeroProject(active)}
+            >
               Abrir simulador 3D
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
-            <Link to="/portfolio" className="btn">Ver portafolio</Link>
+            <Link to="/portfolio" className="btn btn-ghost">
+              Ver portafolio
+            </Link>
           </div>
 
-          <div className="mt-10 grid max-w-xl grid-cols-3 gap-3 sm:gap-4">
-            <div className="panel rounded-2xl p-4">
-              <div className="section-label">Proyecto</div>
-              <div key={active.id} className="animate-fade-up mt-2 text-sm md:text-base">{active.name}</div>
+          <dl className="animate-fade-up mt-10 grid overflow-hidden rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgba(18,20,24,.55)] [animation-delay:240ms] sm:grid-cols-3">
+            <div className="min-w-0 border-b border-[var(--line)] px-4 py-3.5 sm:border-b-0 sm:border-r">
+              <dt className="font-mono-ui text-[9px] uppercase tracking-[.18em] text-[var(--muted-2)]">
+                Proyecto
+              </dt>
+              <dd key={active.id} className="animate-fade-up mt-1.5 truncate text-sm text-[var(--text)]">
+                {active.name}
+              </dd>
             </div>
-            <div className="panel rounded-2xl p-4">
-              <div className="section-label">Selección</div>
-              <div key={active.id} className="animate-fade-up mt-2 text-sm md:text-base">{active.selection}</div>
+            <div className="min-w-0 border-b border-[var(--line)] px-4 py-3.5 sm:border-b-0 sm:border-r">
+              <dt className="font-mono-ui text-[9px] uppercase tracking-[.18em] text-[var(--muted-2)]">
+                Selección
+              </dt>
+              <dd key={active.id} className="animate-fade-up tabular mt-1.5 truncate text-sm text-[var(--text)]">
+                {active.selection}
+              </dd>
             </div>
-            <div className="panel rounded-2xl p-4">
-              <div className="section-label">Cliente</div>
-              <div key={active.id} className="animate-fade-up mt-2 text-sm md:text-base">{active.client}</div>
-              <AvatarStack collaborators={active.collaborators} className="mt-3" />
+            <div className="min-w-0 px-4 py-3.5">
+              <dt className="font-mono-ui text-[9px] uppercase tracking-[.18em] text-[var(--muted-2)]">
+                Cliente
+              </dt>
+              <dd className="mt-1.5 flex items-center justify-between gap-2">
+                <span key={active.id} className="animate-fade-up truncate text-sm text-[var(--text)]">
+                  {active.client}
+                </span>
+                <AvatarStack collaborators={active.collaborators} />
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
 
-        <div
-          className="panel rounded-[2rem] p-4 md:p-6"
+        <figure
+          className="panel animate-fade-up relative m-0 overflow-hidden rounded-[var(--radius-lg)] p-2.5 shadow-[var(--shadow-frame)] [animation-delay:180ms]"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
         >
+          <div className="flex items-center justify-between gap-3 px-2 pb-2.5 pt-1">
+            <span className="flex items-center gap-2 font-mono-ui text-[10px] uppercase tracking-[.18em] text-[var(--muted)]">
+              <span aria-hidden="true" className="status-dot status-dot-live" />
+              Vista de proyecto
+            </span>
+            <span className="tabular font-mono-ui text-[10px] tracking-[.12em] text-[var(--muted-2)]">
+              {pad(activeIndex + 1)} / {pad(heroProjects.length)}
+            </span>
+          </div>
+
           <div
-            className="relative h-[420px] overflow-hidden rounded-[1.5rem] border border-[var(--line)] transition-colors duration-700"
+            className="relative h-[320px] overflow-hidden rounded-[var(--radius-md)] border border-[var(--line)] transition-colors duration-700 sm:h-[400px] lg:h-[480px] xl:h-[520px]"
             style={{ backgroundColor: active.palette[0] }}
           >
-            <div className="pointer-events-none absolute -left-24 top-6 h-64 w-64 rounded-full opacity-40 blur-3xl transition-colors duration-700" style={{ backgroundColor: active.palette[2] }} />
-            <div className="pointer-events-none absolute -right-20 bottom-0 h-72 w-72 rounded-full opacity-30 blur-3xl transition-colors duration-700" style={{ backgroundColor: active.palette[3] }} />
-
-            <div className="absolute inset-0">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage: `radial-gradient(ellipse 55% 45% at 18% 8%, ${active.palette[2]}44, transparent 70%), radial-gradient(ellipse 50% 45% at 88% 92%, ${active.palette[3]}33, transparent 72%)`,
+              }}
+            />
+            <div aria-hidden="true" className="absolute inset-0">
               <AvatarScene project={active} />
             </div>
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/60 via-black/20 to-transparent"
+            />
 
-            <div className="pointer-events-none absolute left-4 top-4 max-w-[72%] truncate rounded-full border border-white/15 bg-black/25 px-3 py-1 text-[10px] uppercase tracking-[.22em] text-[var(--accent-2)] backdrop-blur-md">
+            <span className="pointer-events-none absolute left-3 top-3 max-w-[72%] truncate rounded-full border border-white/15 bg-black/30 px-3 py-1 font-mono-ui text-[9px] uppercase tracking-[.18em] text-[var(--accent-2)] backdrop-blur-md">
               Live · {active.lensTag}
-            </div>
+            </span>
 
-            <div className="absolute bottom-4 right-4 flex items-center gap-2">
-              {heroProjects.map((project, index) => {
-                const isActive = index === activeIndex
-                return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => setActiveIndex(index)}
-                    aria-label={`Ver ${project.name}`}
-                    aria-current={isActive ? 'true' : undefined}
-                    className={`h-2.5 w-2.5 rounded-full border transition-all duration-300 ${isActive ? 'scale-125 border-[var(--accent)] bg-[var(--accent)] shadow-[0_0_12px_rgba(200,155,109,.8)]' : 'border-white/40 bg-white/10 hover:border-[var(--accent)] hover:bg-[var(--accent)]/40'}`}
-                  />
-                )
-              })}
+            <div className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono-ui text-[9px] uppercase tracking-[.18em] text-white/55">
+                  Proyecto activo
+                </p>
+                <p key={active.id} className="editorial-serif animate-fade-up mt-1 truncate text-[1.35rem] leading-tight text-white">
+                  {active.name}
+                </p>
+                <p key={`${active.id}-meta`} className="animate-fade-up tabular mt-0.5 truncate text-[11px] text-white/65">
+                  {active.client} · {active.selection}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-black/35 p-0.5 backdrop-blur-md">
+                {heroProjects.map((project, index) => {
+                  const isActive = index === activeIndex
+                  return (
+                    <button
+                      key={project.id}
+                      type="button"
+                      onClick={() => setActiveIndex(index)}
+                      aria-label={`Ver ${project.name}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      className="group grid h-8 w-8 place-items-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          isActive
+                            ? 'w-4 bg-[var(--accent)]'
+                            : 'w-1.5 bg-white/35 group-hover:bg-white/70'
+                        }`}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <p className="section-label">Vista de proyecto</p>
-              <p key={active.id} className="editorial-serif animate-fade-up mt-1 truncate text-2xl">{active.name}</p>
-              <p key={`${active.id}-tag`} className="muted animate-fade-up mt-1 text-[11px] uppercase tracking-[.2em]">{active.lensTag}</p>
-            </div>
-            <div className="flex shrink-0 gap-1 pb-1">
+          <figcaption className="flex items-center justify-between gap-4 px-2 pb-1 pt-3">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Paleta del proyecto">
               {active.palette.map((color) => (
-                <span key={color} className="h-6 w-6 rounded-full border border-white/10" style={{ background: color }} />
+                <span
+                  key={color}
+                  title={color}
+                  className="h-4 w-4 rounded-full border border-white/10"
+                  style={{ background: color }}
+                />
               ))}
             </div>
-          </div>
-        </div>
+            <span className="flex items-center gap-1.5 font-mono-ui text-[9px] uppercase tracking-[.16em] text-[var(--muted-2)]">
+              <span aria-hidden="true" className="h-1 w-1 rounded-full bg-[var(--accent)]" />
+              {paused ? 'En pausa' : 'Rotación auto'}
+            </span>
+          </figcaption>
+        </figure>
       </div>
     </section>
   )

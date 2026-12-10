@@ -5,7 +5,7 @@ export function PortfolioIntro() {
 
   return (
     <section className="grid-bg relative overflow-hidden border-b border-[var(--line)]">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(200,155,109,.2),transparent_58%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(245,158,11,.2),transparent_58%)]" />
       <div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-[1.05fr_.95fr] md:items-center md:px-8 md:py-24">
         <div>
           <p className="section-label">Portafolio · {profile.role}</p>
@@ -43,7 +43,7 @@ export function PortfolioIntro() {
         </div>
 
         <div className="relative mx-auto w-full max-w-md md:ml-auto">
-          <div className="absolute -inset-4 rounded-[2.4rem] border border-[rgba(200,155,109,.25)]" />
+          <div className="absolute -inset-4 rounded-[2.4rem] border border-[rgba(245,158,11,.25)]" />
           <figure className="relative overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[var(--panel)]">
             <img
               src={profile.portrait}
@@ -57,7 +57,7 @@ export function PortfolioIntro() {
               <p className="mt-3 text-sm leading-relaxed text-white/75">“{profile.quote}”</p>
             </figcaption>
           </figure>
-          <div className="absolute -bottom-5 -left-4 rounded-2xl border border-[var(--line)] bg-[rgba(18,16,14,.88)] px-4 py-3 backdrop-blur-md">
+          <div className="absolute -bottom-5 -left-4 rounded-2xl border border-[var(--line)] bg-[rgba(10,11,13,.88)] px-4 py-3 backdrop-blur-md">
             <p className="section-label text-[10px]">Base</p>
             <p className="mt-1 text-sm">Madrid · Europa</p>
           </div>

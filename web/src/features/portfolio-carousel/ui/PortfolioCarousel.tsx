@@ -69,7 +69,7 @@ export function PortfolioCarousel({ works, onOpenWork }: PortfolioCarouselProps)
       className="outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--bg)]"
     >
       <div
-        className="relative overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[#0b0907]"
+        className="relative overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[#07080a]"
         onPointerDown={(event) => {
           pointerStart.current = event.clientX
         }}
@@ -106,7 +106,7 @@ export function PortfolioCarousel({ works, onOpenWork }: PortfolioCarouselProps)
                   loading={isActive ? 'eager' : 'lazy'}
                   className="h-[430px] w-full object-cover sm:h-[520px] lg:h-[610px]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0907] via-[#0b0907]/35 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07080a] via-[#07080a]/35 to-transparent" />
 
                 <div className="absolute left-4 top-4 flex max-w-[72%] items-center gap-3 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-[10px] uppercase tracking-[.2em] text-white/80 backdrop-blur-md md:left-6 md:top-6">
                   <span>

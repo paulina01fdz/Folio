@@ -37,7 +37,7 @@ export function ShowcasePage() {
             onClick={() => setActiveId(concept.id)}
             className={`rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               activeId === concept.id
-                ? 'border-[var(--accent)] bg-[var(--accent)] text-[#1a1410]'
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
                 : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >

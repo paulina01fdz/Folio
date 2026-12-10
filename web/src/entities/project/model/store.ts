@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { defaultProject } from './mock'
 import { loadState, saveState } from '@/shared/lib/storage'
-import type { HeroProject, LightConfig, PhotoItem, Project } from '@/shared/types'
+import type { HeroProject, LightConfig, LightType, PhotoItem, Project } from '@/shared/types'
 
 interface ProjectState {
   project: Project
   updateLight: (id: string, patch: Partial<LightConfig>) => void
+  applyLightingPreset: (values: Partial<Record<LightType, Partial<LightConfig>>>) => void
   togglePhoto: (id: string) => void
   ratePhoto: (id: string, rating: number) => void
   setCrop: (id: string, crop: PhotoItem['crop']) => void
@@ -19,6 +20,16 @@ export const useProjectStore = create<ProjectState>((set) => ({
   project: initial,
   updateLight: (id, patch) => set((s) => {
     const project = { ...s.project, lights: s.project.lights.map((l) => l.id === id ? { ...l, ...patch } : l) }
+    saveState(project)
+    return { project }
+  }),
+  applyLightingPreset: (values) => set((s) => {
+    const project = {
+      ...s.project,
+      lights: s.project.lights.map((light) =>
+        values[light.type] ? { ...light, ...values[light.type] } : light,
+      ),
+    }
     saveState(project)
     return { project }
   }),
