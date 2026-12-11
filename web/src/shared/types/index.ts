@@ -26,6 +26,8 @@ export interface SessionBlock {
   start: string
   end: string
   location: string
+  done?: boolean
+  notes?: string
 }
 
 export interface PhotoItem {

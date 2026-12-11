@@ -18,10 +18,10 @@ export const defaultProject: Project = {
     { id: 'm4', title: 'Color de fondo', image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=80', note: 'Contraste ámbar/negro.' },
   ],
   schedule: [
-    { id: 's1', label: 'Montaje de set', start: '09:00', end: '09:40', location: 'Estudio A' },
-    { id: 's2', label: 'Pruebas de luz', start: '09:40', end: '10:15', location: 'Estudio A' },
-    { id: 's3', label: 'Sesión principal', start: '10:15', end: '11:30', location: 'Set editorial' },
-    { id: 's4', label: 'Selección rápida', start: '11:30', end: '12:00', location: 'Mesa de revisión' },
+    { id: 's1', label: 'Montaje de set y trípode', start: '09:00', end: '09:40', location: 'Estudio A', done: false, notes: 'Calibrar altura de cámara y pedestal.' },
+    { id: 's2', label: 'Pruebas de luz 3200K / 5600K', start: '09:40', end: '10:15', location: 'Estudio A', done: false, notes: 'Medir ratio key/fill con fotómetro.' },
+    { id: 's3', label: 'Sesión principal', start: '10:15', end: '11:30', location: 'Set editorial', done: false, notes: '3 cambios de vestuario y primer plano.' },
+    { id: 's4', label: 'Selección rápida con cliente', start: '11:30', end: '12:00', location: 'Mesa de revisión', done: false, notes: 'Marcar favoritas antes de desmontar.' },
   ],
   photos: [
     { id: 'p1', src: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=80', title: 'Retrato 01', tags: ['editorial', 'closeup'], rating: 5, selected: true, crop: 'portrait' },

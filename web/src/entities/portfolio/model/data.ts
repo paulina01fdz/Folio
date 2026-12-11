@@ -13,6 +13,11 @@ export interface PortfolioWork {
   palette: string[]
   location: string
   credits: string
+  shotCode: string
+  camera: string
+  lens: string
+  aperture: string
+  lightingScheme: string
   heroId?: string
 }
 
@@ -72,6 +77,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#1C1714', '#E8D8C3', '#C89B6D', '#8A5A44', '#F5F1EA'],
     location: 'Estudio A · Madrid',
     credits: 'Fotografía: Lucía Marín · Arte: Iker Vidal · Estilismo: Vera Cruz',
+    shotCode: 'SHOT 01 · 85MM',
+    camera: 'Hasselblad X2D 100C',
+    lens: '85mm Prime',
+    aperture: 'f/1.8 · 1/160s',
+    lightingScheme: 'Key 3200K · Rim 5600K',
     heroId: 'aurora-editorial',
   },
   {
@@ -87,6 +97,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#080B1A', '#4D7CFF', '#FF4FD8', '#7C5CFF', '#DCE6FF'],
     location: 'Nave 12 · Barcelona',
     credits: 'Fotografía: Lucía Marín · Arte: Teo Navarro · Talento: Nadia Cruz',
+    shotCode: 'SHOT 02 · 50MM',
+    camera: 'Leica SL3',
+    lens: '50mm APO',
+    aperture: 'f/1.4 · 1/250s',
+    lightingScheme: 'Dual Gel 3200K/5600K',
     heroId: 'nocturna-studio',
   },
   {
@@ -102,6 +117,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#17130F', '#F5F1EA', '#E3D5C3', '#BFA98F', '#8C7459'],
     location: 'Casa del Lago · Madrid',
     credits: 'Fotografía: Lucía Marín · Arte: Hugo Sanz · Estilismo: Alba Reyes',
+    shotCode: 'SHOT 03 · 85MM',
+    camera: 'Phase One IQ4',
+    lens: '85mm LS',
+    aperture: 'f/2.0 · 1/200s',
+    lightingScheme: 'Octabox 5200K · Fill 5600K',
     heroId: 'solstice-vogue',
   },
   {
@@ -117,6 +137,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#07090C', '#E8F0FF', '#5B7A99', '#22303F', '#94A9BF'],
     location: 'Kroma Lab · Valencia',
     credits: 'Fotografía: Lucía Marín · Arte: Oriol Pons · Makeup: Mara Llorens',
+    shotCode: 'SHOT 04 · 105MM',
+    camera: 'Sony A7R V',
+    lens: '105mm Macro',
+    aperture: 'f/2.8 · 1/125s',
+    lightingScheme: 'Snoot 3200K · Edge 5600K',
     heroId: 'kroma-lab',
   },
   {
@@ -132,6 +157,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#2A2118', '#F2C48B', '#C97A4A', '#6E4B35', '#F7E9D4'],
     location: 'Costa Brava · Girona',
     credits: 'Fotografía: Lucía Marín · Producción: Estudio Norte',
+    shotCode: 'SHOT 05 · 35MM',
+    camera: 'Leica M11',
+    lens: '35mm Summilux',
+    aperture: 'f/2.0 · 1/500s',
+    lightingScheme: 'Golden 3200K · Sky 5600K',
   },
   {
     id: 'materia',
@@ -146,6 +176,11 @@ export const portfolioWorks: PortfolioWork[] = [
     palette: ['#11100E', '#D9C8B2', '#9A7A55', '#4D3A2A', '#F1E8DC'],
     location: 'Estudio Norte · Madrid',
     credits: 'Fotografía: Lucía Marín · Set: Estudio Norte',
+    shotCode: 'SHOT 06 · 90MM',
+    camera: 'Hasselblad X2D 100C',
+    lens: '90mm Macro',
+    aperture: 'f/5.6 · 1/125s',
+    lightingScheme: 'Fresnel 3200K · Specular 5600K',
   },
 ]
 

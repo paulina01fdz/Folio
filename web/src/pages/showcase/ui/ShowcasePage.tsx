@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { Reveal } from '@/shared/ui/Reveal'
 
 const ConceptAtlas = lazy(() => import('./ConceptAtlas'))
 const ConceptChromatic = lazy(() => import('./ConceptChromatic'))
@@ -16,17 +17,17 @@ export function ShowcasePage() {
   const ActiveConcept = activeConcept.Component
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-12 md:px-8 md:py-16">
-      <header className="mb-8 max-w-3xl">
+    <div className="container-page py-12 md:py-16">
+      <Reveal as="header" className="mb-8 max-w-4xl">
         <p className="section-label">Laboratorio visual · solo frontend</p>
-        <h1 className="editorial-serif mt-3 text-4xl leading-tight md:text-6xl">
+        <h1 className="editorial-display mt-3">
           Tres miradas. Un mismo estudio.
         </h1>
-        <p className="muted mt-4 leading-relaxed">
+        <p className="muted mt-4 max-w-2xl leading-relaxed md:text-lg">
           Propuestas independientes creadas con skills de dirección visual y frontend ligero.
           Elige una para explorarla.
         </p>
-      </header>
+      </Reveal>
 
       <nav aria-label="Elegir concepto visual" className="mb-8 flex flex-wrap gap-2">
         {concepts.map((concept) => (
@@ -35,10 +36,10 @@ export function ShowcasePage() {
             type="button"
             aria-pressed={activeId === concept.id}
             onClick={() => setActiveId(concept.id)}
-            className={`rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`rounded-full border px-4 py-2 font-mono-ui text-xs uppercase tracking-[.14em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cyan)] ${
               activeId === concept.id
-                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]'
-                : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--text)]'
+                ? 'border-[var(--accent)] bg-[var(--accent)] font-semibold text-[var(--accent-ink)]'
+                : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-accent)] hover:text-[var(--text)]'
             }`}
           >
             {concept.label}
