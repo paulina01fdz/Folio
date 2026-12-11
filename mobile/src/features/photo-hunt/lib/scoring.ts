@@ -1,38 +1,45 @@
-import type { Species } from '@/entities/game/model'
+import type { CaptureCard, MonsterDef } from '@/entities/game/model'
+import { formatCardTime, GAME } from '@/entities/game/model'
 
-export interface CatchScore {
-  /** Precisión de la captura 0-100 (qué tan cerca se tomó). */
-  total: number
-  stars: number
-  /** Distancia en píxeles al momento del disparo. */
+export interface FlashResult {
+  hit: boolean
+  defeated: boolean
+  nitida: boolean
+  points: number
   distance: number
-  critique: string
 }
 
-function clamp(value: number, min = 0, max = 1): number {
-  return Math.min(max, Math.max(min, value))
+/** Evalúa un impacto de flash contra un monstruo. */
+export function evaluateFlash(
+  distance: number,
+  maxRange: number,
+  monster: MonsterDef,
+  willDefeat: boolean,
+): FlashResult {
+  const ratio = maxRange > 0 ? distance / maxRange : 1
+  const nitida = willDefeat && ratio >= GAME.nitidaMin && ratio <= GAME.nitidaMax
+  const base = willDefeat ? monster.points : Math.round(monster.points * 0.15)
+  const points = base + (nitida ? GAME.nitidaBonus : 0)
+  return { hit: true, defeated: willDefeat, nitida, points, distance }
 }
 
-export function scoreCatch(species: Species, distance: number, maxRange: number): CatchScore {
-  const closeness = clamp(1 - distance / maxRange)
-  const stars = closeness >= 0.6 ? 3 : closeness >= 0.32 ? 2 : 1
-  const total = Math.round(closeness * 100)
-
-  const critique =
-    stars === 3
-      ? `La ${species.name} llena el encuadre. Una captura de portada.`
-      : stars === 2
-        ? `Buena captura de ${species.name}, aunque pedía un paso más.`
-        : `Registrada al límite del alcance. Casi se escapa.`
-
-  return { total, stars, distance, critique }
+export function makeCaptureCard(monster: MonsterDef, nitida: boolean, points: number): CaptureCard {
+  return {
+    id: `${monster.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: monster.name,
+    emoji: monster.emoji,
+    kind: monster.kind,
+    points,
+    when: formatCardTime(new Date()),
+    nitida,
+  }
 }
 
-export function formatStars(stars: number): string {
-  return '★'.repeat(stars) + '☆'.repeat(3 - stars)
+export function formatScore(n: number): string {
+  return String(Math.max(0, Math.floor(n))).padStart(4, '0')
 }
 
-/** Convierte píxeles de arena a una distancia legible para la ficha. */
-export function formatDistance(distance: number): string {
-  return `${(Math.max(distance, 0) / 28).toFixed(1)} m`
+export function hearts(lives: number, max = 3): string {
+  const safe = Math.max(0, Math.min(max, lives))
+  return '❤'.repeat(safe) + '♡'.repeat(max - safe)
 }

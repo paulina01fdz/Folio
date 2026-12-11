@@ -1,109 +1,53 @@
 import { useCallback, useState } from 'react'
-import {
-  EXPEDITION,
-  PHOTOGRAPHERS,
-  SPECIES,
-  getPhotographer,
-  type Photographer,
-  type Species,
-} from '@/entities/game/model'
-import { scoreCatch, type CatchScore } from '../lib/scoring'
+import { addCapture, getGallery, type CaptureCard } from '@/entities/game/model'
 
-export type HuntPhase = 'intro' | 'hunt' | 'result' | 'summary'
+export type HuntPhase = 'intro' | 'playing' | 'summary'
 
-export interface HuntResult extends CatchScore {
-  speciesId: string
-}
-
-export interface PhotoHuntState {
-  phase: HuntPhase
-  photographer: Photographer
-  species: Species
-  encounterIndex: number
-  totalEncounters: number
+export interface RunResult {
+  score: number
+  captures: CaptureCard[]
+  monstersDefeated: number
   shots: number
-  album: Record<string, number>
-  runCaptures: string[]
-  result: HuntResult | null
-  start: (photographerId: string) => void
-  registerShot: () => void
-  capture: (distance: number, maxRange: number) => void
-  next: () => void
-  reset: () => void
+  reason: 'cleared' | 'lives'
 }
 
-export function usePhotoHunt(): PhotoHuntState {
+export function usePhotoHunt() {
   const [phase, setPhase] = useState<HuntPhase>('intro')
-  const [photographerId, setPhotographerId] = useState(PHOTOGRAPHERS[0].id)
-  const [encounterIndex, setEncounterIndex] = useState(0)
-  const [shots, setShots] = useState(0)
-  const [album, setAlbum] = useState<Record<string, number>>({})
-  const [runCaptures, setRunCaptures] = useState<string[]>([])
-  const [result, setResult] = useState<HuntResult | null>(null)
+  const [gallery, setGallery] = useState<CaptureCard[]>(() => getGallery())
+  const [lastResult, setLastResult] = useState<RunResult | null>(null)
 
-  const photographer = getPhotographer(photographerId)
-  const species = SPECIES[Math.min(encounterIndex, SPECIES.length - 1)]
-
-  const start = useCallback((id: string) => {
-    setPhotographerId(id)
-    setEncounterIndex(0)
-    setShots(0)
-    setRunCaptures([])
-    setResult(null)
-    setPhase('hunt')
+  const refreshGallery = useCallback(() => {
+    setGallery(getGallery())
   }, [])
 
-  const registerShot = useCallback(() => {
-    setShots((value) => value + 1)
+  const start = useCallback(() => {
+    setLastResult(null)
+    setPhase('playing')
   }, [])
 
-  const capture = useCallback(
-    (distance: number, maxRange: number) => {
-      if (phase !== 'hunt') return
-      const score = scoreCatch(species, distance, maxRange)
-      setResult({ ...score, speciesId: species.id })
-      setAlbum((previous) => ({
-        ...previous,
-        [species.id]: Math.max(previous[species.id] ?? 0, score.stars),
-      }))
-      setRunCaptures((previous) =>
-        previous.includes(species.id) ? previous : [...previous, species.id],
-      )
-      setPhase('result')
-    },
-    [phase, species],
-  )
-
-  const next = useCallback(() => {
-    const isLast = encounterIndex >= EXPEDITION.speciesIds.length - 1
-    setResult(null)
-    if (isLast) {
-      setPhase('summary')
-      return
+  const finish = useCallback((result: RunResult) => {
+    // persist captures to local (in-memory) gallery
+    for (const card of result.captures) {
+      addCapture(card)
     }
-    setEncounterIndex((value) => value + 1)
-    setPhase('hunt')
-  }, [encounterIndex])
+    setLastResult(result)
+    setGallery(getGallery())
+    setPhase('summary')
+  }, [])
 
   const reset = useCallback(() => {
+    setLastResult(null)
     setPhase('intro')
-    setResult(null)
+    setGallery(getGallery())
   }, [])
 
   return {
     phase,
-    photographer,
-    species,
-    encounterIndex,
-    totalEncounters: EXPEDITION.speciesIds.length,
-    shots,
-    album,
-    runCaptures,
-    result,
+    gallery,
+    lastResult,
     start,
-    registerShot,
-    capture,
-    next,
+    finish,
     reset,
+    refreshGallery,
   }
 }

@@ -1,148 +1,198 @@
-export type SpeciesBehavior = 'timido' | 'esquivo' | 'camuflado'
+export type MonsterKind = 'sombra' | 'espectro' | 'jefe'
 
-export interface Species {
+export interface MonsterDef {
+  id: string
+  name: string
+  kind: MonsterKind
+  emoji: string
+  hp: number
+  points: number
+  /** px/s horizontal */
+  speed: number
+  width: number
+  height: number
+  color: string
+  hint: string
+}
+
+export interface PlatformDef {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type ItemKind = 'bateria' | 'carrete'
+
+export interface ItemDef {
+  id: string
+  kind: ItemKind
+  x: number
+  y: number
+}
+
+export interface MonsterSpawn {
+  defId: string
+  x: number
+  y: number
+  /** patrol range around spawn x */
+  patrol: number
+}
+
+export interface LevelDef {
+  length: number
+  groundY: number
+  platforms: PlatformDef[]
+  monsters: MonsterSpawn[]
+  items: ItemDef[]
+}
+
+export interface CaptureCard {
   id: string
   name: string
   emoji: string
-  behavior: SpeciesBehavior
-  behaviorLabel: string
-  palette: string[]
-  hint: string
-  lore: string
-  /** Multiplicador de velocidad al huir (respecto a la velocidad base del avatar). */
-  fleeSpeed: number
-  /** Distancia a la que empieza a huir. */
-  alertRadius: number
-  /** Tamaño del emoji en píxeles. */
-  size: number
-  /** Velocidad de deambular cuando no se siente amenazado. */
-  wanderSpeed: number
+  kind: MonsterKind
+  points: number
+  /** ISO-like short label */
+  when: string
+  nitida: boolean
 }
 
-export interface Photographer {
-  id: string
-  name: string
-  role: string
-  glyph: string
-  accent: string
-  perk: string
-  quote: string
-  /** Multiplicador del cono de encuadre. */
-  coneMultiplier: number
-  /** Multiplicador del alcance de captura. */
-  rangeMultiplier: number
-  /** Multiplicador de velocidad del avatar. */
-  speedMultiplier: number
+export const MONSTERS: Record<string, MonsterDef> = {
+  sombra: {
+    id: 'sombra',
+    name: 'Sombra Fugaz',
+    kind: 'sombra',
+    emoji: '👾',
+    hp: 1,
+    points: 120,
+    speed: 145,
+    width: 38,
+    height: 34,
+    color: '#5CE1E6',
+    hint: 'Ágil: huye por las plataformas. 1 flash certero basta.',
+  },
+  espectro: {
+    id: 'espectro',
+    name: 'Espectro de Visor',
+    kind: 'espectro',
+    emoji: '👁',
+    hp: 2,
+    points: 220,
+    speed: 70,
+    width: 42,
+    height: 42,
+    color: '#F5B895',
+    hint: 'Patrulla en altura. Requiere 2 flashes o encuadrarlo saltando.',
+  },
+  jefe: {
+    id: 'jefe',
+    name: 'Jefe Revelado',
+    kind: 'jefe',
+    emoji: '🜏',
+    hp: 5,
+    points: 800,
+    speed: 55,
+    width: 72,
+    height: 72,
+    color: '#FFB469',
+    hint: 'Lanza ondas oscuras. Resiste varios impactos de flash.',
+  },
 }
 
-export const SPECIES: Species[] = [
-  {
-    id: 'ambar',
-    name: 'Ámbar',
-    emoji: '🦊',
-    behavior: 'timido',
-    behaviorLabel: 'Tímido',
-    palette: ['#F2C48B', '#C97A4A', '#6E4B35'],
-    hint: 'Huye en cuanto te acercas. Acorrálalo contra un borde y gírate hacia él.',
-    lore: 'Habita los sets al atardecer. Solo se deja ver cuando la luz cae en ámbar.',
-    fleeSpeed: 0.68,
-    alertRadius: 150,
-    size: 46,
-    wanderSpeed: 52,
-  },
-  {
-    id: 'noctiluca',
-    name: 'Noctiluca',
-    emoji: '🪼',
-    behavior: 'esquivo',
-    behaviorLabel: 'Esquivo',
-    palette: ['#4D7CFF', '#7C5CFF', '#DCE6FF'],
-    hint: 'Es la más rápida. Acorrala contra una esquina antes de disparar.',
-    lore: 'Una medusa de luz fría que solo existe en la penumbra del estudio.',
-    fleeSpeed: 0.82,
-    alertRadius: 215,
-    size: 40,
-    wanderSpeed: 68,
-  },
-  {
-    id: 'kroma',
-    name: 'Kroma',
-    emoji: '🦎',
-    behavior: 'camuflado',
-    behaviorLabel: 'Camuflado',
-    palette: ['#5B7A99', '#94A9BF', '#22303F'],
-    hint: 'Es lento pero se pega al fondo. No lo pierdas de vista.',
-    lore: 'Se mimetiza con la paleta del set. La cámara lo delata al encuadrarlo.',
-    fleeSpeed: 0.6,
-    alertRadius: 170,
-    size: 50,
-    wanderSpeed: 44,
-  },
-]
+export const MONSTER_LIST: MonsterDef[] = [MONSTERS.sombra, MONSTERS.espectro, MONSTERS.jefe]
 
-export const PHOTOGRAPHERS: Photographer[] = [
-  {
-    id: 'lucia',
-    name: 'Lucía Marín',
-    role: 'Luz natural',
-    glyph: '◈',
-    accent: '#e8d8c3',
-    perk: 'Encuadre amplio: su cono de captura es más generoso.',
-    quote: 'La luz no se improvisa: se escucha.',
-    coneMultiplier: 1.35,
-    rangeMultiplier: 1,
-    speedMultiplier: 1,
-  },
-  {
-    id: 'vera',
-    name: 'Vera Cruz',
-    role: 'Acción',
-    glyph: '⟡',
-    accent: '#c89b6d',
-    perk: 'Piernas de acción: se mueve más rápido que el resto.',
-    quote: 'El instante no espera dos veces.',
-    coneMultiplier: 1,
-    rangeMultiplier: 1,
-    speedMultiplier: 1.2,
-  },
-  {
-    id: 'nadia',
-    name: 'Nadia Cruz',
-    role: 'Nocturna',
-    glyph: '◐',
-    accent: '#8fb3ff',
-    perk: 'Alcance nocturno: captura desde más lejos.',
-    quote: 'En la sombra también hay retrato.',
-    coneMultiplier: 1,
-    rangeMultiplier: 1.3,
-    speedMultiplier: 1,
-  },
-]
+/** A single horizontal level. y grows downward. groundY is the top of the ground. */
+export const LEVEL: LevelDef = {
+  length: 2600,
+  groundY: 320,
+  platforms: [
+    { x: 0, y: 320, w: 2600, h: 80 }, // ground
+    { x: 260, y: 250, w: 180, h: 22 },
+    { x: 520, y: 200, w: 160, h: 22 },
+    { x: 760, y: 255, w: 140, h: 22 },
+    { x: 980, y: 190, w: 170, h: 22 },
+    { x: 1220, y: 245, w: 160, h: 22 },
+    { x: 1480, y: 185, w: 150, h: 22 },
+    { x: 1700, y: 240, w: 180, h: 22 },
+    { x: 1940, y: 200, w: 140, h: 22 },
+    { x: 2140, y: 255, w: 160, h: 22 },
+  ],
+  monsters: [
+    { defId: 'sombra', x: 420, y: 286, patrol: 140 },
+    { defId: 'sombra', x: 860, y: 286, patrol: 120 },
+    { defId: 'espectro', x: 560, y: 158, patrol: 60 },
+    { defId: 'sombra', x: 1120, y: 286, patrol: 140 },
+    { defId: 'espectro', x: 1020, y: 148, patrol: 70 },
+    { defId: 'sombra', x: 1560, y: 286, patrol: 130 },
+    { defId: 'espectro', x: 1520, y: 143, patrol: 60 },
+    { defId: 'sombra', x: 1840, y: 286, patrol: 120 },
+    { defId: 'espectro', x: 1980, y: 158, patrol: 55 },
+    { defId: 'jefe', x: 2360, y: 248, patrol: 120 },
+  ],
+  items: [
+    { id: 'b1', kind: 'bateria', x: 340, y: 218 },
+    { id: 'c1', kind: 'carrete', x: 600, y: 168 },
+    { id: 'b2', kind: 'bateria', x: 1060, y: 158 },
+    { id: 'c2', kind: 'carrete', x: 1320, y: 213 },
+    { id: 'b3', kind: 'bateria', x: 1760, y: 208 },
+    { id: 'c3', kind: 'carrete', x: 2000, y: 168 },
+  ],
+}
 
-export const CHASE = {
-  /** Velocidad base del avatar en px/s. */
-  baseSpeed: 205,
-  /** Alcance de captura en px (con un encuadre válido). */
-  captureRange: 120,
-  /** Cono total de encuadre, en grados. */
-  captureCone: 78,
-  /** Duración del sobresalto cuando fallas un disparo. */
-  startleMs: 1500,
-  /** Enfriamiento entre disparos. */
-  cooldownMs: 500,
-  /** Margen para que los personajes no toquen el borde. */
-  entityMargin: 36,
+export const GAME = {
+  gravity: 1680,
+  jumpVel: -640,
+  moveSpeed: 230,
+  maxFall: 900,
+  playerW: 34,
+  playerH: 44,
+  // flash
+  flashCooldownMs: 520,
+  flashDurationMs: 140,
+  flashRange: 170,
+  flashConeHalfDeg: 28,
+  flashRangeBoost: 55, // per carrete
+  maxFlashBoosts: 3,
+  // combat
+  invulnMs: 1200,
+  nitidaMin: 0.35, // distance ratio min (too close)
+  nitidaMax: 0.78, // distance ratio max (sweet spot upper)
+  nitidaBonus: 80,
+  // visuals
+  worldHeight: 400,
 } as const
 
-export const EXPEDITION = {
-  /** Meta: registrar las 3 especies. Sin límite de disparos. */
-  speciesIds: SPECIES.map((species) => species.id),
+export const FOLIO = {
+  bg: '#140F0D',
+  platform: '#241B17',
+  platformBorder: '#F5B895',
+  cyan: '#5CE1E6',
+  warm: '#FFB469',
+  text: '#F5F1EA',
+  muted: '#B8AB9D',
+  danger: '#D45D4f',
+  panel: 'rgba(36,27,23,0.82)',
 } as const
 
-export function getSpecies(id: string): Species {
-  return SPECIES.find((species) => species.id === id) ?? SPECIES[0]
+// --- Galería local en memoria (persiste mientras la app esté abierta) ---
+let _gallery: CaptureCard[] = []
+
+export function getGallery(): CaptureCard[] {
+  return _gallery
 }
 
-export function getPhotographer(id: string): Photographer {
-  return PHOTOGRAPHERS.find((photographer) => photographer.id === id) ?? PHOTOGRAPHERS[0]
+export function addCapture(card: CaptureCard): void {
+  // keep latest first, cap to avoid unbounded growth
+  _gallery = [card, ..._gallery].slice(0, 40)
+}
+
+export function clearGallery(): void {
+  _gallery = []
+}
+
+export function formatCardTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
 }

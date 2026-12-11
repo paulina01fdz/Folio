@@ -1,558 +1,339 @@
-import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { PHOTOGRAPHERS, SPECIES, type Photographer, type Species } from '@/entities/game/model'
+import { StyleSheet, Text, View } from 'react-native'
+import { FOLIO, MONSTER_LIST, type CaptureCard } from '@/entities/game/model'
 import { Button, Screen, SectionLabel } from '@/shared/ui'
-import { colors, fonts, radius, spacing } from '@/shared/theme'
-import { formatDistance, formatStars } from '../lib/scoring'
+import { fonts, radius, spacing } from '@/shared/theme'
+import { formatScore, hearts } from '../lib/scoring'
 import { usePhotoHunt } from '../model/usePhotoHunt'
 import { ChaseArena } from './ChaseArena'
 
 export function CaptureGame() {
   const hunt = usePhotoHunt()
-  const [selectedId, setSelectedId] = useState(PHOTOGRAPHERS[0].id)
 
   if (hunt.phase === 'intro') {
-    return (
-      <IntroScreen
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onStart={() => hunt.start(selectedId)}
-        album={hunt.album}
-      />
-    )
+    return <IntroScreen gallery={hunt.gallery} onStart={hunt.start} />
   }
 
-  if (hunt.phase === 'summary') {
-    return <SummaryScreen hunt={hunt} onRestart={hunt.reset} />
+  if (hunt.phase === 'summary' && hunt.lastResult) {
+    return <SummaryScreen result={hunt.lastResult} gallery={hunt.gallery} onRestart={hunt.reset} />
   }
-
-  return <HuntScreen hunt={hunt} />
-}
-
-function HuntScreen({ hunt }: { hunt: ReturnType<typeof usePhotoHunt> }) {
-  const isLast = hunt.encounterIndex >= hunt.totalEncounters - 1
 
   return (
-    <Screen scroll={false} contentStyle={styles.huntContent}>
-      <View style={styles.huntRoot}>
-        <View style={styles.header}>
+    <Screen scroll={false} contentStyle={styles.playContent}>
+      <View style={styles.playRoot}>
+        <View style={styles.headerRow}>
           <View style={styles.headerCopy}>
-            <SectionLabel>Persecución de campo</SectionLabel>
-            <Text style={styles.huntTitle}>Fauna de luz.</Text>
+            <SectionLabel>Shutter Quest</SectionLabel>
+            <Text style={styles.title}>Cazador de monstruos.</Text>
           </View>
-          <View style={styles.phaseBadge}>
-            <Text style={styles.phaseText}>
-              {hunt.encounterIndex + 1}/{hunt.totalEncounters} · {hunt.photographer.name.split(' ')[0]}
-            </Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>MODO VISOR</Text>
           </View>
         </View>
-
-        <View style={styles.speciesRow}>
-          <Text style={styles.speciesName}>{hunt.species.name}</Text>
-          <Text style={styles.speciesBehavior}>{hunt.species.behaviorLabel}</Text>
-          <View style={styles.speciesDots}>
-            {SPECIES.map((item, index) => (
-              <View
-                key={item.id}
-                style={[
-                  styles.speciesDot,
-                  index < hunt.runCaptures.length && styles.speciesDotOn,
-                  index === hunt.encounterIndex && styles.speciesDotCurrent,
-                ]}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.arenaWrap}>
-          <ChaseArena
-            key={hunt.encounterIndex}
-            species={hunt.species}
-            photographer={hunt.photographer}
-            disabled={hunt.phase === 'result'}
-            onShoot={hunt.registerShot}
-            onCapture={hunt.capture}
-          />
-        </View>
-
-        <Text style={styles.footerHint}>{hunt.species.hint}</Text>
-        <Text style={styles.footerMeta}>
-          Álbum {hunt.runCaptures.length}/{hunt.totalEncounters} · disparos {hunt.shots}
-        </Text>
-
-        {hunt.phase === 'result' && hunt.result ? (
-          <ResultOverlay hunt={hunt} isLast={isLast} />
-        ) : null}
+        <ChaseArena onFinish={hunt.finish} />
       </View>
     </Screen>
   )
 }
 
-function ResultOverlay({ hunt, isLast }: { hunt: ReturnType<typeof usePhotoHunt>; isLast: boolean }) {
-  const result = hunt.result
-  if (!result) return null
-
+function IntroScreen({ gallery, onStart }: { gallery: CaptureCard[]; onStart: () => void }) {
   return (
-    <View style={styles.overlay}>
-      <View style={styles.resultCard}>
-        <Text style={styles.resultOverline}>ESPECIE REGISTRADA</Text>
-        <Text style={styles.resultEmoji}>{hunt.species.emoji}</Text>
-        <Text style={styles.resultName}>{hunt.species.name}</Text>
-        <Text style={styles.resultBehavior}>{hunt.species.behaviorLabel}</Text>
-        <Text style={styles.resultStars}>{formatStars(result.stars)}</Text>
-
-        <View style={styles.resultStats}>
-          <ResultStat label="Distancia" value={formatDistance(result.distance)} />
-          <ResultStat label="Precisión" value={`${result.total}%`} />
-          <ResultStat label="Estrellas" value={`${result.stars}/3`} />
-        </View>
-
-        <Text style={styles.resultCritique}>{result.critique}</Text>
-        <Text style={styles.resultLore}>{hunt.species.lore}</Text>
-
-        <Button
-          label={isLast ? 'Ver hoja de contactos' : 'Siguiente especie'}
-          onPress={hunt.next}
-          style={styles.resultButton}
-        />
-      </View>
-    </View>
-  )
-}
-
-function ResultStat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.resultStat}>
-      <Text style={styles.resultStatValue}>{value}</Text>
-      <Text style={styles.resultStatLabel}>{label}</Text>
-    </View>
-  )
-}
-
-function IntroScreen({
-  selectedId,
-  onSelect,
-  onStart,
-  album,
-}: {
-  selectedId: string
-  onSelect: (id: string) => void
-  onStart: () => void
-  album: Record<string, number>
-}) {
-  const bestiaryCount = Object.keys(album).length
-  return (
-    <Screen>
-      <View style={styles.header}>
+    <Screen contentStyle={styles.screenContent}>
+      <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <SectionLabel>Captura en campo</SectionLabel>
-          <Text style={styles.title}>Fauna de luz.</Text>
+          <SectionLabel>Shutter Quest</SectionLabel>
+          <Text style={styles.title}>Cazador de monstruos.</Text>
         </View>
-        <View style={styles.phaseBadge}>
-          <Text style={styles.phaseText}>Bestiario {bestiaryCount}/{SPECIES.length}</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>FOTO · FLASH</Text>
         </View>
       </View>
 
-      <Text style={styles.introLead}>
-        Los monstruos no se derriban: se documentan. Persigue a la especie por el set, gírate hacia
-        ella y dispara cuando esté dentro de tu encuadre.
+      <Text style={styles.lead}>
+        Eres un fotógrafo en un set oscuro. Persigue criaturas de sombra y luz por las plataformas y
+        cázalas con el <Text style={styles.leadAccent}>flash de tu cámara</Text>.
       </Text>
 
-      <SectionLabel style={styles.blockLabel}>Elige tu avatar</SectionLabel>
-      <View style={styles.photographerList}>
-        {PHOTOGRAPHERS.map((photographer) => (
-          <PhotographerCard
-            key={photographer.id}
-            photographer={photographer}
-            active={photographer.id === selectedId}
-            onPress={() => onSelect(photographer.id)}
-          />
+      <View style={styles.briefCard}>
+        <Text style={styles.briefTitle}>Cómo se juega</Text>
+        <Text style={styles.briefBody}>◀ ▶  Camina por el escenario (lado izquierdo).</Text>
+        <Text style={styles.briefBody}>SALTAR  Evita golpes y encuadra a media altura.</Text>
+        <Text style={styles.briefBody}>FLASH  Dispara el haz de luz. En el punto ideal marca ¡NÍTIDA!.</Text>
+        <Text style={styles.briefBody}>Tocar un monstruo sin cegarlo te quita 1 vida.</Text>
+      </View>
+
+      <SectionLabel style={styles.blockLabel}>Monstruos</SectionLabel>
+      <View style={styles.monsterList}>
+        {MONSTER_LIST.map((m) => (
+          <View key={m.id} style={styles.monsterCard}>
+            <Text style={styles.monsterEmoji}>{m.emoji}</Text>
+            <View style={styles.monsterCopy}>
+              <Text style={styles.monsterName}>{m.name}</Text>
+              <Text style={styles.monsterHint}>{m.hint}</Text>
+            </View>
+            <Text style={styles.monsterHp}>{'◆'.repeat(m.hp)}</Text>
+          </View>
         ))}
       </View>
 
-      <SectionLabel style={styles.blockLabel}>Encargo de campo</SectionLabel>
-      <View style={styles.briefCard}>
-        <Text style={styles.briefTitle}>Persigue · encuadra · dispara</Text>
-        <Text style={styles.briefBody}>
-          Arrastra el joystick para moverte. El monstruo huirá cuando te acerques: acorrálalo contra
-          un borde y gírate hacia él. Sin límite de disparos; si fallas, se asusta y corre más.
-        </Text>
-        <View style={styles.chipRow}>
-          {SPECIES.map((species) => (
-            <View key={species.id} style={styles.speciesChip}>
-              <Text style={styles.speciesChipEmoji}>{species.emoji}</Text>
-              <Text style={styles.speciesChipName}>{species.name}</Text>
-            </View>
-          ))}
+      <SectionLabel style={styles.blockLabel}>Ítems</SectionLabel>
+      <View style={styles.itemsRow}>
+        <View style={styles.itemChip}>
+          <Text style={styles.itemChipEmoji}>🔋</Text>
+          <Text style={styles.itemChipText}>Batería: recarga el flash</Text>
+        </View>
+        <View style={styles.itemChip}>
+          <Text style={styles.itemChipEmoji}>🎞️</Text>
+          <Text style={styles.itemChipText}>Carrete/Lente: más alcance y puntos</Text>
         </View>
       </View>
 
-      <Button label="Entrar al campo" onPress={onStart} style={styles.startButton} />
-      <Bestiary album={album} />
+      <Button label="Entrar al set" onPress={onStart} style={styles.startButton} />
+
+      <Gallery gallery={gallery} />
     </Screen>
   )
 }
 
-function PhotographerCard({
-  photographer,
-  active,
-  onPress,
-}: {
-  photographer: Photographer
-  active: boolean
-  onPress: () => void
-}) {
+function Gallery({ gallery }: { gallery: CaptureCard[] }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
-      accessibilityLabel={`Fotógrafa ${photographer.name}`}
-      style={({ pressed }) => [
-        styles.photoCard,
-        active && styles.photoCardActive,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View style={[styles.photoGlyph, { borderColor: photographer.accent }]}>
-        <Text style={[styles.photoGlyphText, { color: photographer.accent }]}>{photographer.glyph}</Text>
-      </View>
-      <View style={styles.photoCopy}>
-        <Text style={styles.photoName}>{photographer.name}</Text>
-        <Text style={styles.photoRole}>{photographer.role}</Text>
-        <Text style={styles.photoPerk}>{photographer.perk}</Text>
-      </View>
-    </Pressable>
-  )
-}
-
-function Bestiary({ album }: { album: Record<string, number> }) {
-  return (
-    <View style={styles.bestiary}>
-      <SectionLabel>Bestiario</SectionLabel>
-      <Text style={styles.bestiaryTitle}>Tu archivo de campo.</Text>
-      <View style={styles.bestiaryList}>
-        {SPECIES.map((species: Species) => {
-          const stars = album[species.id] ?? 0
-          const seen = stars > 0
-          return (
-            <View key={species.id} style={[styles.bestiaryItem, !seen && styles.bestiaryItemLocked]}>
-              <Text style={styles.bestiaryEmoji}>{seen ? species.emoji : '◌'}</Text>
-              <View style={styles.bestiaryCopy}>
-                <Text style={styles.bestiaryName}>{seen ? species.name : '???'}</Text>
-                <Text style={styles.bestiaryLore} numberOfLines={2}>
-                  {seen ? species.lore : 'Aún no registrada. Sal al campo.'}
-                </Text>
+    <View style={styles.gallery}>
+      <SectionLabel>Galería de capturas</SectionLabel>
+      <Text style={styles.galleryTitle}>Tu archivo de contacto.</Text>
+      {gallery.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyEmoji}>◌</Text>
+          <Text style={styles.emptyText}>Aún no hay capturas. Sal al set y dispara el flash.</Text>
+        </View>
+      ) : (
+        <View style={styles.galleryList}>
+          {gallery.slice(0, 12).map((card) => (
+            <View key={card.id} style={styles.captureCard}>
+              <View style={styles.captureTop}>
+                <Text style={styles.captureEmoji}>{card.emoji}</Text>
+                <View style={styles.captureMeta}>
+                  <Text style={styles.captureName}>{card.name}</Text>
+                  <Text style={styles.captureKind}>{card.kind}</Text>
+                </View>
+                {card.nitida ? <Text style={styles.captureNitida}>¡NÍTIDA!</Text> : null}
               </View>
-              <Text style={styles.bestiaryStars}>{seen ? formatStars(stars) : '—'}</Text>
+              <View style={styles.captureBottom}>
+                <Text style={styles.capturePoints}>+{card.points} pts</Text>
+                <Text style={styles.captureTime}>{card.when}</Text>
+              </View>
             </View>
-          )
-        })}
-      </View>
+          ))}
+        </View>
+      )}
     </View>
   )
 }
 
 function SummaryScreen({
-  hunt,
+  result,
+  gallery,
   onRestart,
 }: {
-  hunt: ReturnType<typeof usePhotoHunt>
+  result: { score: number; captures: CaptureCard[]; monstersDefeated: number; shots: number; reason: 'cleared' | 'lives' }
+  gallery: CaptureCard[]
   onRestart: () => void
 }) {
-  const captured = hunt.runCaptures.length
+  const cleared = result.reason === 'cleared'
   return (
-    <Screen>
-      <View style={styles.header}>
+    <Screen contentStyle={styles.screenContent}>
+      <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <SectionLabel>Expedición cerrada</SectionLabel>
-          <Text style={styles.title}>Hoja de contactos.</Text>
+          <SectionLabel>{cleared ? 'Set despejado' : 'Fin de rollo'}</SectionLabel>
+          <Text style={styles.title}>{cleared ? 'Captura completa.' : 'Te quedaste sin vidas.'}</Text>
         </View>
       </View>
 
       <View style={styles.summaryHero}>
-        <Text style={styles.summaryNumber}>
-          {captured}/{hunt.totalEncounters}
-        </Text>
-        <Text style={styles.summaryLabel}>especies registradas</Text>
+        <Text style={styles.summaryScore}>{formatScore(result.score)}</Text>
+        <Text style={styles.summaryLabel}>puntuación</Text>
         <Text style={styles.summaryMeta}>
-          {hunt.shots} disparos · avatar {hunt.photographer.name}
+          {result.monstersDefeated} monstruos · {result.captures.filter((c) => c.nitida).length} nítidas · {result.shots} disparos
         </Text>
       </View>
 
-      <View style={styles.bestiaryList}>
-        {SPECIES.map((species) => {
-          const stars = hunt.album[species.id] ?? 0
-          const seen = hunt.runCaptures.includes(species.id)
-          return (
-            <View key={species.id} style={styles.bestiaryItem}>
-              <Text style={styles.bestiaryEmoji}>{seen ? species.emoji : '◌'}</Text>
-              <View style={styles.bestiaryCopy}>
-                <Text style={styles.bestiaryName}>{species.name}</Text>
-                <Text style={styles.bestiaryLore} numberOfLines={2}>
-                  {seen ? 'Registrada en esta expedición.' : 'Se escapó del encuadre.'}
-                </Text>
+      <SectionLabel style={styles.blockLabel}>Capturas del rollo</SectionLabel>
+      {result.captures.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyEmoji}>◌</Text>
+          <Text style={styles.emptyText}>Ningún monstruo capturado en este intento.</Text>
+        </View>
+      ) : (
+        <View style={styles.galleryList}>
+          {result.captures.map((card) => (
+            <View key={card.id} style={styles.captureCard}>
+              <View style={styles.captureTop}>
+                <Text style={styles.captureEmoji}>{card.emoji}</Text>
+                <View style={styles.captureMeta}>
+                  <Text style={styles.captureName}>{card.name}</Text>
+                  <Text style={styles.captureKind}>{card.kind}</Text>
+                </View>
+                {card.nitida ? <Text style={styles.captureNitida}>¡NÍTIDA!</Text> : null}
               </View>
-              <Text style={styles.bestiaryStars}>{seen ? formatStars(stars) : '—'}</Text>
+              <View style={styles.captureBottom}>
+                <Text style={styles.capturePoints}>+{card.points} pts</Text>
+                <Text style={styles.captureTime}>{card.when}</Text>
+              </View>
             </View>
-          )
-        })}
-      </View>
+          ))}
+        </View>
+      )}
 
-      <Text style={styles.summaryQuote}>“{hunt.photographer.quote}”</Text>
+      <Text style={styles.summaryNote}>
+        {cleared ? 'El jefe fue revelado. Buen ojo, fotógrafo.' : 'Vuelve al set: los monstruos siguen ahí.'}
+      </Text>
 
-      <Button label="Volver al inicio" onPress={onRestart} style={styles.summaryButton} />
+      <Button label="Volver al menú" onPress={onRestart} style={styles.startButton} />
+      <Gallery gallery={gallery} />
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  huntContent: { paddingBottom: 16 },
-  huntRoot: { flex: 1, position: 'relative' },
-  header: {
+  screenContent: { backgroundColor: FOLIO.bg },
+  playContent: { paddingBottom: 16, backgroundColor: FOLIO.bg },
+  playRoot: { flex: 1 },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.md,
     marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
   headerCopy: { flex: 1 },
   title: {
-    color: colors.text,
+    color: FOLIO.text,
     fontFamily: fonts.serif,
-    fontSize: 38,
-    lineHeight: 41,
-    marginTop: spacing.sm,
+    fontSize: 34,
+    lineHeight: 38,
+    marginTop: spacing.xs,
   },
-  huntTitle: {
-    color: colors.text,
-    fontFamily: fonts.serif,
-    fontSize: 30,
-    lineHeight: 33,
-    marginTop: 4,
-  },
-  phaseBadge: {
+  badge: {
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: 'rgba(245,184,149,0.4)',
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
-    marginTop: 4,
+    marginTop: 6,
+    backgroundColor: 'rgba(36,27,23,0.7)',
   },
-  phaseText: { color: colors.accent, fontSize: 8, letterSpacing: 1.2, textTransform: 'uppercase' },
-
-  speciesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  speciesName: { color: colors.text, fontFamily: fonts.serif, fontSize: 18 },
-  speciesBehavior: {
-    color: colors.muted,
-    fontSize: 9,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  speciesDots: { flexDirection: 'row', gap: 4, marginLeft: 'auto' },
-  speciesDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(245,241,234,0.18)',
-  },
-  speciesDotOn: { backgroundColor: colors.accent },
-  speciesDotCurrent: { backgroundColor: colors.accent2 },
-
-  arenaWrap: { flex: 1, minHeight: 260 },
-  footerHint: {
-    color: colors.muted,
-    fontSize: 10,
-    lineHeight: 15,
-    textAlign: 'center',
+  badgeText: { color: FOLIO.warm, fontSize: 8, letterSpacing: 1.4, fontFamily: fonts.sans },
+  lead: {
+    color: FOLIO.muted,
+    fontSize: 14,
+    lineHeight: 22,
+    fontFamily: fonts.sans,
     marginTop: spacing.sm,
   },
-  footerMeta: {
-    color: 'rgba(245,241,234,0.45)',
-    fontSize: 8,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-    marginTop: 3,
-  },
-
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11,9,7,0.78)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  resultCard: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: colors.panel,
+  leadAccent: { color: FOLIO.cyan, fontWeight: '700' },
+  briefCard: {
+    marginTop: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: 'rgba(245,184,149,0.28)',
+    backgroundColor: FOLIO.platform,
     borderRadius: radius.lg,
     padding: spacing.lg,
-    alignItems: 'center',
+    gap: 8,
   },
-  resultOverline: { color: colors.accent, fontSize: 8, letterSpacing: 1.6, textTransform: 'uppercase' },
-  resultEmoji: { fontSize: 64, marginTop: spacing.sm },
-  resultName: { color: colors.text, fontFamily: fonts.serif, fontSize: 30, marginTop: 2 },
-  resultBehavior: {
-    color: colors.muted,
-    fontSize: 9,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginTop: 2,
-  },
-  resultStars: { color: colors.accent, fontSize: 20, letterSpacing: 4, marginTop: spacing.sm },
-  resultStats: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.md },
-  resultStat: { alignItems: 'center', minWidth: 56 },
-  resultStatValue: { color: colors.accent2, fontFamily: fonts.serif, fontSize: 20 },
-  resultStatLabel: {
-    color: colors.muted,
-    fontSize: 7,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: 2,
-  },
-  resultCritique: {
-    color: colors.text,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  resultLore: {
-    color: colors.muted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: spacing.sm,
-    textAlign: 'center',
-  },
-  resultButton: { marginTop: spacing.lg, alignSelf: 'stretch' },
-
-  introLead: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: spacing.md },
+  briefTitle: { color: FOLIO.text, fontFamily: fonts.serif, fontSize: 20, marginBottom: 4 },
+  briefBody: { color: FOLIO.muted, fontSize: 12, lineHeight: 18, fontFamily: fonts.sans },
   blockLabel: { marginTop: spacing.xl },
-  photographerList: { marginTop: spacing.md, gap: spacing.sm },
-  photoCard: {
+
+  monsterList: { marginTop: spacing.md, gap: 10 },
+  monsterCard: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
+    borderColor: 'rgba(245,184,149,0.2)',
+    backgroundColor: 'rgba(36,27,23,0.72)',
   },
-  photoCardActive: { borderColor: colors.accent, backgroundColor: '#26201a' },
-  pressed: { opacity: 0.88 },
-  photoGlyph: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bgSoft,
-  },
-  photoGlyphText: { fontSize: 18 },
-  photoCopy: { flex: 1 },
-  photoName: { color: colors.text, fontFamily: fonts.serif, fontSize: 20 },
-  photoRole: {
-    color: colors.accent2,
-    fontSize: 9,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginTop: 2,
-  },
-  photoPerk: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 4 },
+  monsterEmoji: { fontSize: 28, width: 36, textAlign: 'center' },
+  monsterCopy: { flex: 1 },
+  monsterName: { color: FOLIO.text, fontSize: 14, fontWeight: '700', fontFamily: fonts.sans },
+  monsterHint: { color: FOLIO.muted, fontSize: 11, lineHeight: 16, marginTop: 3, fontFamily: fonts.sans },
+  monsterHp: { color: FOLIO.warm, fontSize: 10, letterSpacing: 2 },
 
-  briefCard: {
-    marginTop: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
-  },
-  briefTitle: { color: colors.text, fontFamily: fonts.serif, fontSize: 22 },
-  briefBody: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
-  chipRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg, flexWrap: 'wrap' },
-  speciesChip: {
+  itemsRow: { marginTop: spacing.md, gap: 8 },
+  itemChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.full,
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(36,27,23,0.72)',
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel2,
+    borderColor: 'rgba(92,225,230,0.18)',
   },
-  speciesChipEmoji: { fontSize: 14 },
-  speciesChipName: { color: colors.text, fontSize: 10, letterSpacing: 0.6 },
+  itemChipEmoji: { fontSize: 18 },
+  itemChipText: { color: FOLIO.text, fontSize: 12, fontFamily: fonts.sans, flex: 1 },
+
   startButton: { marginTop: spacing.xl },
 
-  bestiary: {
-    marginTop: spacing.xxxl,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    paddingTop: spacing.xl,
+  gallery: { marginTop: spacing.xxl, marginBottom: spacing.xl },
+  galleryTitle: {
+    color: FOLIO.text,
+    fontFamily: fonts.serif,
+    fontSize: 24,
+    lineHeight: 28,
+    marginTop: spacing.xs,
   },
-  bestiaryTitle: { color: colors.text, fontFamily: fonts.serif, fontSize: 24, marginTop: spacing.sm },
-  bestiaryList: { marginTop: spacing.lg, gap: spacing.sm },
-  bestiaryItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+  galleryList: { marginTop: spacing.md, gap: 10 },
+  captureCard: {
+    borderWidth: 1,
+    borderColor: 'rgba(245,184,149,0.24)',
+    backgroundColor: '#1C1512',
+    borderRadius: radius.md,
     padding: spacing.md,
+  },
+  captureTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  captureEmoji: { fontSize: 26, width: 34, textAlign: 'center' },
+  captureMeta: { flex: 1 },
+  captureName: { color: FOLIO.text, fontSize: 14, fontWeight: '700', fontFamily: fonts.sans },
+  captureKind: { color: FOLIO.muted, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 },
+  captureNitida: { color: FOLIO.cyan, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  captureBottom: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(245,241,234,0.08)',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  capturePoints: { color: FOLIO.warm, fontSize: 12, fontWeight: '700', fontFamily: fonts.sans },
+  captureTime: { color: FOLIO.muted, fontSize: 11, fontFamily: fonts.sans },
+
+  emptyCard: {
+    marginTop: spacing.md,
+    padding: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.panel,
+    borderColor: 'rgba(245,241,234,0.1)',
+    backgroundColor: 'rgba(36,27,23,0.45)',
+    alignItems: 'center',
+    gap: 8,
   },
-  bestiaryItemLocked: { opacity: 0.65 },
-  bestiaryEmoji: { fontSize: 28, width: 36, textAlign: 'center' },
-  bestiaryCopy: { flex: 1 },
-  bestiaryName: { color: colors.text, fontFamily: fonts.serif, fontSize: 18 },
-  bestiaryLore: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 2 },
-  bestiaryStars: {
-    color: colors.accent,
-    fontSize: 12,
-    letterSpacing: 2,
-    minWidth: 44,
-    textAlign: 'right',
-  },
+  emptyEmoji: { color: FOLIO.muted, fontSize: 24 },
+  emptyText: { color: FOLIO.muted, fontSize: 12, textAlign: 'center', lineHeight: 18, fontFamily: fonts.sans },
 
   summaryHero: {
-    marginTop: spacing.xl,
-    paddingVertical: spacing.xxl,
+    marginTop: spacing.lg,
+    paddingVertical: spacing.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(245,184,149,0.28)',
+    backgroundColor: FOLIO.platform,
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.line,
   },
-  summaryNumber: { color: colors.accent2, fontFamily: fonts.serif, fontSize: 54, lineHeight: 58 },
-  summaryLabel: {
-    color: colors.muted,
-    fontSize: 10,
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    marginTop: 6,
-  },
-  summaryMeta: { color: colors.text, fontSize: 12, marginTop: spacing.md },
-  summaryQuote: {
-    color: colors.muted,
-    fontFamily: fonts.serif,
-    fontSize: 16,
-    lineHeight: 24,
-    fontStyle: 'italic',
-    marginTop: spacing.xl,
-    textAlign: 'center',
-  },
-  summaryButton: { marginTop: spacing.xl },
+  summaryScore: { color: FOLIO.cyan, fontSize: 44, fontWeight: '800', fontFamily: fonts.sans, letterSpacing: 2 },
+  summaryLabel: { color: FOLIO.muted, fontSize: 10, letterSpacing: 1.8, textTransform: 'uppercase', marginTop: 4 },
+  summaryMeta: { color: FOLIO.text, fontSize: 12, marginTop: 12, fontFamily: fonts.sans },
+  summaryNote: { color: FOLIO.muted, fontSize: 12, lineHeight: 18, marginTop: spacing.lg, fontFamily: fonts.sans },
 })

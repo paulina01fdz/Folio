@@ -1,512 +1,968 @@
-/* eslint-disable react-hooks/refs, react-hooks/purity, react-hooks/set-state-in-effect --
-   Este es un game loop: muta el estado del mundo por refs a ~30 fps y fuerza el render con un tick.
-   La regla de refs está pensada para UI declarativa, no para bucles de juego. */
+/* eslint-disable react-hooks/refs -- Bucle de juego: muta estado por refs + Animated y evita setState por frame. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
-import { CHASE, type Photographer, type Species } from '@/entities/game/model'
-import { colors, fonts, radius, spacing } from '@/shared/theme'
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
+import {
+  FOLIO,
+  GAME,
+  LEVEL,
+  MONSTERS,
+  type CaptureCard,
+  type ItemDef,
+  type MonsterDef,
+  type MonsterSpawn,
+} from '@/entities/game/model'
+import { evaluateFlash, formatScore, hearts, makeCaptureCard } from '../lib/scoring'
+import { fonts, radius, spacing } from '@/shared/theme'
+import type { RunResult } from '../model/usePhotoHunt'
 
-interface Vec {
+interface Props {
+  onFinish: (result: RunResult) => void
+}
+
+interface InputState {
+  left: boolean
+  right: boolean
+}
+
+interface MonsterRuntime {
+  def: MonsterDef
+  spawn: MonsterSpawn
   x: number
   y: number
+  vx: number
+  dir: -1 | 1
+  hp: number
+  alive: boolean
+  fleeingUntil: number
+}
+
+interface ItemRuntime {
+  def: ItemDef
+  alive: boolean
+}
+
+interface Wave {
+  id: number
+  x: number
+  y: number
+  vx: number
+  alive: boolean
 }
 
 interface GameState {
-  ready: boolean
-  avatar: { x: number; y: number; faceX: number; faceY: number }
-  monster: { x: number; y: number; wander: number; startledUntil: number }
-  input: Vec
-  lastShotAt: number
+  t: number
+  player: { x: number; y: number; vx: number; vy: number; onGround: boolean; facing: -1 | 1 }
+  monsters: MonsterRuntime[]
+  items: ItemRuntime[]
+  waves: Wave[]
+  cameraX: number
+  score: number
+  lives: number
+  shots: number
+  monstersDefeated: number
+  captures: CaptureCard[]
+  flashCooldownUntil: number
+  flashUntil: number
+  invulnUntil: number
+  recoilUntil: number
+  flashBoosts: number
+  lastWaveAt: number
+  nextWaveId: number
+  over: boolean
 }
 
-interface ChaseArenaProps {
-  species: Species
-  photographer: Photographer
-  disabled: boolean
-  onShoot: () => void
-  onCapture: (distance: number, maxRange: number) => void
+interface Hud {
+  score: number
+  lives: number
+  monstersLeft: number
+  flashReady: boolean
+  flashBoosts: number
+  status: string
 }
 
-const AVATAR_SIZE = 44
-const JOY_SIZE = 116
-const JOY_KNOB = 48
-const JOY_RADIUS = JOY_SIZE / 2 - JOY_KNOB / 2
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
 }
 
-function createState(width: number, height: number): GameState {
+function intersects(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+): boolean {
+  return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+}
+
+function makeGame(): GameState {
   return {
-    ready: true,
-    avatar: { x: width * 0.28, y: height * 0.58, faceX: 1, faceY: 0 },
-    monster: { x: width * 0.74, y: height * 0.4, wander: Math.random() * Math.PI * 2, startledUntil: 0 },
-    input: { x: 0, y: 0 },
-    lastShotAt: 0,
+    t: 0,
+    player: { x: 60, y: LEVEL.groundY - GAME.playerH, vx: 0, vy: 0, onGround: true, facing: 1 },
+    monsters: LEVEL.monsters.map((spawn) => {
+      const def = MONSTERS[spawn.defId]
+      return {
+        def,
+        spawn,
+        x: spawn.x,
+        y: spawn.y,
+        vx: def.speed * (Math.random() > 0.5 ? 1 : -1),
+        dir: 1,
+        hp: def.hp,
+        alive: true,
+        fleeingUntil: 0,
+      }
+    }),
+    items: LEVEL.items.map((def) => ({ def, alive: true })),
+    waves: [],
+    cameraX: 0,
+    score: 0,
+    lives: 3,
+    shots: 0,
+    monstersDefeated: 0,
+    captures: [],
+    flashCooldownUntil: 0,
+    flashUntil: 0,
+    invulnUntil: 0,
+    recoilUntil: 0,
+    flashBoosts: 0,
+    lastWaveAt: 0,
+    nextWaveId: 1,
+    over: false,
   }
 }
 
-function updateGame(
-  game: GameState,
-  species: Species,
-  photographer: Photographer,
-  width: number,
-  height: number,
-  dt: number,
-  now: number,
-) {
-  if (!game.ready) return
-  const margin = CHASE.entityMargin
-
-  // Avatar
-  const input = game.input
-  const magnitude = Math.hypot(input.x, input.y)
-  if (magnitude > 0.08) {
-    const nx = input.x / magnitude
-    const ny = input.y / magnitude
-    const strength = Math.min(1, magnitude)
-    const speed = CHASE.baseSpeed * photographer.speedMultiplier
-    game.avatar.x = clamp(game.avatar.x + nx * speed * strength * dt, margin, width - margin)
-    game.avatar.y = clamp(game.avatar.y + ny * speed * strength * dt, margin, height - margin)
-    game.avatar.faceX = nx
-    game.avatar.faceY = ny
+function groundTopAt(x: number, w: number, prevBottom: number, nextBottom: number): number | null {
+  // Return the top Y of a platform the entity is landing on, or null.
+  let best: number | null = null
+  for (const p of LEVEL.platforms) {
+    if (x + w <= p.x + 2 || x >= p.x + p.w - 2) continue
+    // was above platform top and now crossing it
+    if (prevBottom <= p.y + 6 && nextBottom >= p.y) {
+      if (best === null || p.y < best) best = p.y
+    }
   }
-
-  // Monstruo
-  const dx = game.monster.x - game.avatar.x
-  const dy = game.monster.y - game.avatar.y
-  const distance = Math.hypot(dx, dy) || 1
-  const startled = now < game.monster.startledUntil
-
-  let tx = 0
-  let ty = 0
-  let speed = 0
-
-  if (startled || distance < species.alertRadius) {
-    tx = dx / distance
-    ty = dy / distance
-    speed = CHASE.baseSpeed * species.fleeSpeed * (startled ? 1.5 : 1)
-  } else {
-    game.monster.wander += (Math.random() - 0.5) * 2.4 * dt
-    tx = Math.cos(game.monster.wander)
-    ty = Math.sin(game.monster.wander)
-    speed = species.wanderSpeed
-  }
-
-  let nextX = game.monster.x + tx * speed * dt
-  let nextY = game.monster.y + ty * speed * dt
-
-  if (nextX < margin || nextX > width - margin) {
-    nextX = clamp(nextX, margin, width - margin)
-    game.monster.wander = Math.PI - game.monster.wander
-    tx = 0
-  }
-  if (nextY < margin || nextY > height - margin) {
-    nextY = clamp(nextY, margin, height - margin)
-    game.monster.wander = -game.monster.wander
-    ty = 0
-  }
-
-  game.monster.x = nextX
-  game.monster.y = nextY
+  return best
 }
 
-export function ChaseArena({ species, photographer, disabled, onShoot, onCapture }: ChaseArenaProps) {
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  const [, setTick] = useState(0)
-  const [missFlash, setMissFlash] = useState(false)
-  const missTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+export function ChaseArena({ onFinish }: Props) {
+  const gameRef = useRef<GameState>(makeGame())
+  const inputRef = useRef<InputState>({ left: false, right: false })
+  const rafRef = useRef<number | null>(null)
+  const lastRef = useRef<number>(0)
+  const finishedRef = useRef(false)
+  const onFinishRef = useRef(onFinish)
+  onFinishRef.current = onFinish
+  const endTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const gameRef = useRef<GameState>({
-    ready: false,
-    avatar: { x: 0, y: 0, faceX: 1, faceY: 0 },
-    monster: { x: 0, y: 0, wander: 0, startledUntil: 0 },
-    input: { x: 0, y: 0 },
-    lastShotAt: 0,
+  // Animated positions (no per-frame setState).
+  const playerX = useRef(new Animated.Value(60)).current
+  const playerY = useRef(new Animated.Value(LEVEL.groundY - GAME.playerH)).current
+  const cameraX = useRef(new Animated.Value(0)).current
+  const flashOpacity = useRef(new Animated.Value(0)).current
+  const recoilX = useRef(new Animated.Value(0)).current
+
+  // Per-monster/item animated values (stable, indexed to initial arrays).
+  const monsterPos = useRef(
+    LEVEL.monsters.map((m) => ({
+      x: new Animated.Value(m.x),
+      y: new Animated.Value(m.y),
+      opacity: new Animated.Value(1),
+    })),
+  ).current
+  const itemPos = useRef(
+    LEVEL.items.map((it) => ({
+      x: new Animated.Value(it.x),
+      y: new Animated.Value(it.y),
+      opacity: new Animated.Value(1),
+    })),
+  ).current
+  const wavePos = useRef(
+    Array.from({ length: 6 }, () => ({
+      x: new Animated.Value(-999),
+      y: new Animated.Value(-999),
+      opacity: new Animated.Value(0),
+    })),
+  ).current
+
+  const [hud, setHud] = useState<Hud>({
+    score: 0,
+    lives: 3,
+    monstersLeft: LEVEL.monsters.length,
+    flashReady: true,
+    flashBoosts: 0,
+    status: 'Persigue y dispara con el flash.',
   })
+  const [flashOn, setFlashOn] = useState(false)
+  const [playerBlink, setPlayerBlink] = useState(false)
+  const [facing, setFacing] = useState<-1 | 1>(1)
+  const [banner, setBanner] = useState<string | null>(null)
 
-  const sizeRef = useRef(size)
-  sizeRef.current = size
-  const speciesRef = useRef(species)
-  speciesRef.current = species
-  const photographerRef = useRef(photographer)
-  photographerRef.current = photographer
-  const disabledRef = useRef(disabled)
-  disabledRef.current = disabled
+  const blinkTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastHudReadyRef = useRef(true)
 
-  // Inicializa la partida cuando la arena ya tiene tamaño.
+  const syncHud = useCallback((g: GameState, status?: string) => {
+    setHud({
+      score: g.score,
+      lives: g.lives,
+      monstersLeft: g.monsters.filter((m) => m.alive).length,
+      flashReady: g.t >= g.flashCooldownUntil,
+      flashBoosts: g.flashBoosts,
+      status: status ?? 'Persigue y dispara con el flash.',
+    })
+  }, [])
+
+  const showBanner = useCallback((text: string) => {
+    setBanner(text)
+    if (bannerTimer.current) clearTimeout(bannerTimer.current)
+    bannerTimer.current = setTimeout(() => setBanner(null), 900)
+  }, [])
+
+  const finishGame = useCallback((reason: 'cleared' | 'lives') => {
+    if (finishedRef.current) return
+    finishedRef.current = true
+    const g = gameRef.current
+    g.over = true
+    onFinishRef.current({
+      score: g.score,
+      captures: g.captures,
+      monstersDefeated: g.monstersDefeated,
+      shots: g.shots,
+      reason,
+    })
+  }, [])
+
+  const triggerDamage = useCallback(
+    (g: GameState) => {
+      if (g.t < g.invulnUntil || g.over) return
+      g.lives -= 1
+      g.invulnUntil = g.t + GAME.invulnMs
+      setPlayerBlink(true)
+      if (blinkTimer.current) clearTimeout(blinkTimer.current)
+      blinkTimer.current = setTimeout(() => setPlayerBlink(false), GAME.invulnMs)
+      syncHud(g, g.lives <= 0 ? 'Sin vidas...' : '¡Te golpearon! Recupera posición.')
+      if (g.lives <= 0) {
+        if (endTimerRef.current) clearTimeout(endTimerRef.current)
+        endTimerRef.current = setTimeout(() => finishGame('lives'), 450)
+      }
+    },
+    [finishGame, syncHud],
+  )
+
+  const doJump = useCallback(() => {
+    const g = gameRef.current
+    if (g.over) return
+    if (g.player.onGround) {
+      g.player.vy = GAME.jumpVel
+      g.player.onGround = false
+    }
+  }, [])
+
+  const doFlash = useCallback(() => {
+    const g = gameRef.current
+    if (g.over) return
+    if (g.t < g.flashCooldownUntil) return
+
+    g.shots += 1
+    g.flashCooldownUntil = g.t + GAME.flashCooldownMs
+    g.flashUntil = g.t + GAME.flashDurationMs
+    g.recoilUntil = g.t + 120
+    setFlashOn(true)
+    flashOpacity.setValue(1)
+    Animated.timing(flashOpacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
+      setFlashOn(false)
+    })
+
+    // recoil
+    const recoilDir = -g.player.facing
+    recoilX.setValue(recoilDir * 6)
+    Animated.timing(recoilX, { toValue: 0, duration: 120, useNativeDriver: true }).start()
+
+    const range = GAME.flashRange + g.flashBoosts * GAME.flashRangeBoost
+    const coneHalf = (GAME.flashConeHalfDeg * Math.PI) / 180
+    const px = g.player.x + GAME.playerW / 2
+    const py = g.player.y + GAME.playerH / 2
+    let anyHit = false
+
+    for (let i = 0; i < g.monsters.length; i++) {
+      const m = g.monsters[i]
+      if (!m.alive) continue
+      const mx = m.x + m.def.width / 2
+      const my = m.y + m.def.height / 2
+      const dx = mx - px
+      const dy = my - py
+      const dist = Math.hypot(dx, dy)
+      if (dist > range || dist < 1) continue
+      // in front?
+      if (Math.sign(dx) !== g.player.facing && Math.abs(dx) > 8) continue
+      const angle = Math.abs(Math.atan2(dy, Math.abs(dx)))
+      if (angle > coneHalf) continue
+
+      anyHit = true
+      const willDefeat = m.hp - 1 <= 0
+      const res = evaluateFlash(dist, range, m.def, willDefeat)
+      m.hp -= 1
+      m.fleeingUntil = g.t + 500
+      // knockback
+      m.x = clamp(m.x + g.player.facing * 22, 0, LEVEL.length - m.def.width)
+
+      if (willDefeat) {
+        m.alive = false
+        g.monstersDefeated += 1
+        g.score += res.points
+        const card = makeCaptureCard(m.def, res.nitida, res.points)
+        g.captures.push(card)
+        monsterPos[i].opacity.setValue(0)
+        showBanner(res.nitida ? '¡NÍTIDA! +' + res.points : `Capturado +${res.points}`)
+      } else {
+        g.score += res.points
+        showBanner(`Impacto +${res.points}`)
+      }
+    }
+
+    if (!anyHit) {
+      syncHud(g, 'Flash fallido: reposiciónate.')
+    } else {
+      syncHud(g)
+    }
+
+    // win condition: all monsters defeated
+    if (g.monsters.every((m) => !m.alive)) {
+      syncHud(g, '¡Tramo despejado!')
+      if (endTimerRef.current) clearTimeout(endTimerRef.current)
+      endTimerRef.current = setTimeout(() => finishGame('cleared'), 700)
+    } else {
+      syncHud(g, anyHit ? undefined : 'Flash fallido: reposiciónate.')
+    }
+  }, [finishGame, flashOpacity, monsterPos, recoilX, showBanner, syncHud])
+
+  // main loop
   useEffect(() => {
-    if (!size.width || !size.height) return
-    gameRef.current = createState(size.width, size.height)
-    setTick((value) => value + 1)
-  }, [size.width, size.height])
+    const loop = (now: number) => {
+      const g = gameRef.current
+      if (g.over) return
+      if (!lastRef.current) lastRef.current = now
+      const dt = Math.min(0.05, (now - lastRef.current) / 1000)
+      lastRef.current = now
+      g.t += dt * 1000
 
-  // Bucle del juego (~30 fps de render).
-  useEffect(() => {
-    if (!size.width || !size.height) return
-    let last = Date.now()
-    const id = setInterval(() => {
-      if (disabledRef.current) return
-      const now = Date.now()
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      updateGame(
-        gameRef.current,
-        speciesRef.current,
-        photographerRef.current,
-        sizeRef.current.width,
-        sizeRef.current.height,
-        dt,
-        now,
-      )
-      setTick((value) => value + 1)
-    }, 33)
-    return () => clearInterval(id)
-  }, [size.width, size.height])
+      const input = inputRef.current
+      // horizontal
+      let vx = 0
+      if (input.left) vx -= GAME.moveSpeed
+      if (input.right) vx += GAME.moveSpeed
+      g.player.vx = vx
+      if (vx !== 0) {
+        const dir = vx > 0 ? 1 : -1
+        if (dir !== g.player.facing) {
+          g.player.facing = dir
+          setFacing(dir)
+        }
+      }
 
+      // gravity
+      g.player.vy = Math.min(GAME.maxFall, g.player.vy + GAME.gravity * dt)
+      const prevBottom = g.player.y + GAME.playerH
+      let nextX = clamp(g.player.x + g.player.vx * dt, 0, LEVEL.length - GAME.playerW)
+      let nextY = g.player.y + g.player.vy * dt
+      let nextBottom = nextY + GAME.playerH
+      let onGround = false
+
+      const landY = groundTopAt(nextX, GAME.playerW, prevBottom, nextBottom)
+      if (landY !== null && g.player.vy >= 0) {
+        nextY = landY - GAME.playerH
+        g.player.vy = 0
+        onGround = true
+      }
+
+      // ceiling/floor clamp
+      if (nextY > GAME.worldHeight) {
+        nextY = LEVEL.groundY - GAME.playerH
+        g.player.vy = 0
+        onGround = true
+      }
+
+      g.player.x = nextX
+      g.player.y = nextY
+      g.player.onGround = onGround
+
+      // monsters
+      for (let i = 0; i < g.monsters.length; i++) {
+        const m = g.monsters[i]
+        if (!m.alive) continue
+
+        if (m.def.kind === 'jefe') {
+          // boss patrol + occasional wave
+          const leftBound = m.spawn.x - m.spawn.patrol
+          const rightBound = m.spawn.x + m.spawn.patrol
+          m.x += (m.vx > 0 ? 1 : -1) * m.def.speed * dt
+          if (m.x < leftBound) { m.x = leftBound; m.vx = Math.abs(m.vx) }
+          if (m.x > rightBound) { m.x = rightBound; m.vx = -Math.abs(m.vx) }
+          m.dir = m.vx > 0 ? 1 : -1
+
+          if (g.t - g.lastWaveAt > 1800) {
+            g.lastWaveAt = g.t
+            // spawn dark wave toward player
+            const dir = g.player.x < m.x ? -1 : 1
+            const slot = g.waves.find((w) => !w.alive)
+            const wave: Wave = {
+              id: g.nextWaveId++,
+              x: m.x + (dir === 1 ? m.def.width : -18),
+              y: m.y + m.def.height - 18,
+              vx: dir * 210,
+              alive: true,
+            }
+            if (slot) {
+              Object.assign(slot, wave)
+            } else if (g.waves.length < 6) {
+              g.waves.push(wave)
+            } else {
+              g.waves[0] = wave
+            }
+          }
+        } else if (m.def.kind === 'sombra') {
+          // agile: runs away from player when close, else patrol
+          const dx = (g.player.x + GAME.playerW / 2) - (m.x + m.def.width / 2)
+          const dist = Math.abs(dx)
+          const near = dist < 180
+          const fleeing = near || g.t < m.fleeingUntil
+          let dir: -1 | 1
+          if (fleeing) {
+            dir = dx >= 0 ? -1 : 1
+            m.x += dir * m.def.speed * 1.25 * dt
+          } else {
+            const leftBound = m.spawn.x - m.spawn.patrol
+            const rightBound = m.spawn.x + m.spawn.patrol
+            m.x += (m.vx > 0 ? 1 : -1) * m.def.speed * 0.7 * dt
+            if (m.x < leftBound) { m.x = leftBound; m.vx = Math.abs(m.vx) }
+            if (m.x > rightBound) { m.x = rightBound; m.vx = -Math.abs(m.vx) }
+            dir = m.vx > 0 ? 1 : -1
+          }
+          m.dir = dir
+          m.x = clamp(m.x, 0, LEVEL.length - m.def.width)
+        } else {
+          // espectro: patrols platform, a bit vertical bob
+          const leftBound = m.spawn.x - m.spawn.patrol
+          const rightBound = m.spawn.x + m.spawn.patrol
+          m.x += (m.vx > 0 ? 1 : -1) * m.def.speed * dt
+          if (m.x < leftBound) { m.x = leftBound; m.vx = Math.abs(m.vx) }
+          if (m.x > rightBound) { m.x = rightBound; m.vx = -Math.abs(m.vx) }
+          m.dir = m.vx > 0 ? 1 : -1
+          // gentle bob to feel alive
+          m.y = m.spawn.y + Math.sin(g.t / 450 + i) * 4
+          m.x = clamp(m.x, 0, LEVEL.length - m.def.width)
+        }
+
+        // contact damage
+        if (
+          intersects(g.player.x, g.player.y, GAME.playerW, GAME.playerH, m.x, m.y, m.def.width, m.def.height)
+        ) {
+          triggerDamage(g)
+        }
+
+        // sync animated pos
+        monsterPos[i].x.setValue(m.x)
+        monsterPos[i].y.setValue(m.y)
+      }
+
+      // waves
+      for (let i = 0; i < g.waves.length; i++) {
+        const w = g.waves[i]
+        const slot = wavePos[i]
+        if (!w.alive) {
+          if (slot) slot.opacity.setValue(0)
+          continue
+        }
+        w.x += w.vx * dt
+        if (w.x < 0 || w.x > LEVEL.length) {
+          w.alive = false
+          if (slot) slot.opacity.setValue(0)
+          continue
+        }
+        if (slot) {
+          slot.x.setValue(w.x)
+          slot.y.setValue(w.y)
+          slot.opacity.setValue(1)
+        }
+        // hit player
+        if (intersects(g.player.x, g.player.y, GAME.playerW, GAME.playerH, w.x, w.y, 26, 14)) {
+          w.alive = false
+          if (slot) slot.opacity.setValue(0)
+          triggerDamage(g)
+        }
+      }
+
+      // items pickup
+      for (let i = 0; i < g.items.length; i++) {
+        const it = g.items[i]
+        if (!it.alive) continue
+        if (intersects(g.player.x, g.player.y, GAME.playerW, GAME.playerH, it.def.x, it.def.y, 26, 26)) {
+          it.alive = false
+          itemPos[i].opacity.setValue(0)
+          if (it.def.kind === 'bateria') {
+            g.flashCooldownUntil = 0 // recharge
+            g.score += 40
+            syncHud(g, 'Batería: flash recargado.')
+            showBanner('BATERÍA +FLASH')
+          } else {
+            g.flashBoosts = Math.min(GAME.maxFlashBoosts, g.flashBoosts + 1)
+            g.score += 60
+            syncHud(g, 'Carrete: alcance de flash mejorado.')
+            showBanner('LENTE +ALCANCE')
+          }
+        }
+      }
+
+      // camera follow
+      const viewW = 340 // approximate; will look fine, arena clips
+      const targetCam = clamp(g.player.x - viewW * 0.35, 0, Math.max(0, LEVEL.length - viewW))
+      g.cameraX = g.cameraX + (targetCam - g.cameraX) * Math.min(1, dt * 6)
+
+      // sync animated values
+      playerX.setValue(g.player.x)
+      playerY.setValue(g.player.y)
+      cameraX.setValue(-g.cameraX)
+
+      // update flash-ready status in HUD only when it flips (no setState per frame)
+      const ready = g.t >= g.flashCooldownUntil
+      if (ready !== lastHudReadyRef.current) {
+        lastHudReadyRef.current = ready
+        setHud((prev) => ({ ...prev, flashReady: ready }))
+      }
+
+      rafRef.current = requestAnimationFrame(loop)
+    }
+
+    rafRef.current = requestAnimationFrame(loop)
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
+    }
+  }, [cameraX, finishGame, itemPos, monsterPos, playerX, playerY, showBanner, syncHud, triggerDamage, wavePos])
+
+  // cleanup timers
   useEffect(() => {
     return () => {
-      if (missTimer.current) clearTimeout(missTimer.current)
+      if (blinkTimer.current) clearTimeout(blinkTimer.current)
+      if (bannerTimer.current) clearTimeout(bannerTimer.current)
+      if (endTimerRef.current) clearTimeout(endTimerRef.current)
     }
   }, [])
 
-  const setInput = useCallback((value: Vec) => {
-    gameRef.current.input = value
+  // controls
+  const pressLeftIn = useCallback(() => {
+    inputRef.current.left = true
+  }, [])
+  const pressLeftOut = useCallback(() => {
+    inputRef.current.left = false
+  }, [])
+  const pressRightIn = useCallback(() => {
+    inputRef.current.right = true
+  }, [])
+  const pressRightOut = useCallback(() => {
+    inputRef.current.right = false
   }, [])
 
-  const attemptShoot = useCallback(() => {
-    if (disabledRef.current) return
-    const game = gameRef.current
-    if (!game.ready) return
+  // derived static render lists
+  const platformViews = useMemo(() => LEVEL.platforms, [])
+  const monsterViews = useMemo(() => LEVEL.monsters, [])
+  const itemViews = useMemo(() => LEVEL.items, [])
 
-    const now = Date.now()
-    if (now - game.lastShotAt < CHASE.cooldownMs) return
-    game.lastShotAt = now
-    onShoot()
-
-    const currentPhotographer = photographerRef.current
-    const maxRange = CHASE.captureRange * currentPhotographer.rangeMultiplier
-    const halfCone = (CHASE.captureCone * currentPhotographer.coneMultiplier * Math.PI) / 360
-
-    const dx = game.monster.x - game.avatar.x
-    const dy = game.monster.y - game.avatar.y
-    const distance = Math.hypot(dx, dy)
-    const dot = distance > 0 ? (game.avatar.faceX * dx + game.avatar.faceY * dy) / distance : 1
-    const angle = Math.acos(clamp(dot, -1, 1))
-
-    if (distance <= maxRange && angle <= halfCone) {
-      onCapture(distance, maxRange)
-    } else {
-      game.monster.startledUntil = now + CHASE.startleMs
-      setMissFlash(true)
-      if (missTimer.current) clearTimeout(missTimer.current)
-      missTimer.current = setTimeout(() => setMissFlash(false), 620)
-    }
-  }, [onShoot, onCapture])
-
-  const game = gameRef.current
-  const maxRange = CHASE.captureRange * photographer.rangeMultiplier
-  const halfCone = (CHASE.captureCone * photographer.coneMultiplier * Math.PI) / 360
-
-  const dx = game.monster.x - game.avatar.x
-  const dy = game.monster.y - game.avatar.y
-  const distance = Math.hypot(dx, dy)
-  const dot = distance > 0 ? (game.avatar.faceX * dx + game.avatar.faceY * dy) / distance : 1
-  const angle = Math.acos(clamp(dot, -1, 1))
-  const inRange = distance <= maxRange
-  const aim = inRange && angle <= halfCone
-  const startled = Date.now() < game.monster.startledUntil
+  const flashRange = GAME.flashRange + hud.flashBoosts * GAME.flashRangeBoost
 
   return (
-    <View style={styles.arena} onLayout={(event) => setSize(event.nativeEvent.layout)}>
-      {[25, 50, 75].map((position) => (
-        <View key={`v${position}`} style={[styles.gridLine, styles.gridVertical, { left: `${position}%` }]} />
-      ))}
-      {[25, 50, 75].map((position) => (
-        <View key={`h${position}`} style={[styles.gridLine, styles.gridHorizontal, { top: `${position}%` }]} />
-      ))}
+    <View style={styles.root}>
+      <View style={styles.hud}>
+        <View style={styles.hudBlock}>
+          <Text style={styles.hudLabel}>MONSTRUOS</Text>
+          <Text style={styles.hudValue}>
+            {hud.monstersLeft}/{LEVEL.monsters.length}
+          </Text>
+        </View>
+        <View style={styles.hudBlock}>
+          <Text style={styles.hudLabel}>SCORE</Text>
+          <Text style={styles.hudValue}>{formatScore(hud.score)}</Text>
+        </View>
+        <View style={styles.hudBlock}>
+          <Text style={styles.hudLabel}>VIDAS</Text>
+          <Text style={[styles.hudValue, styles.hudHearts]}>{hearts(hud.lives)}</Text>
+        </View>
+        <View style={styles.hudBlock}>
+          <Text style={styles.hudLabel}>FLASH</Text>
+          <Text style={[styles.hudValue, { color: hud.flashReady ? FOLIO.cyan : FOLIO.muted }]}>
+            {hud.flashReady ? 'LISTO' : '...'}
+          </Text>
+        </View>
+      </View>
 
-      {game.ready ? (
-        <>
-          <View
-            style={[
-              styles.rangeCircle,
-              {
-                left: game.avatar.x - maxRange,
-                top: game.avatar.y - maxRange,
-                width: maxRange * 2,
-                height: maxRange * 2,
-                borderRadius: maxRange,
-                borderColor: aim ? 'rgba(200,155,109,0.55)' : 'rgba(245,241,234,0.12)',
-              },
-            ]}
-          />
+      <View style={styles.viewfinder}>
+        <Text style={styles.viewfinderText}>◢ SHUTTER QUEST · REC ◣</Text>
+        <Text style={styles.viewfinderSub}>{hud.status}</Text>
+      </View>
 
-          <View
-            style={[
-              styles.monster,
-              {
-                left: game.monster.x - species.size / 2,
-                top: game.monster.y - species.size / 2,
-                width: species.size,
-                height: species.size,
-              },
-            ]}
-          >
+      <View style={styles.arena}>
+        {/* world */}
+        <Animated.View style={[styles.world, { transform: [{ translateX: cameraX }] }]}>
+          {/* platforms */}
+          {platformViews.map((p, idx) => (
             <View
+              key={`p-${idx}`}
               style={[
-                styles.monsterGlow,
+                styles.platform,
                 {
-                  width: species.size * 1.4,
-                  height: species.size * 1.4,
-                  borderRadius: species.size,
-                  marginLeft: -species.size * 0.2,
-                  marginTop: -species.size * 0.2,
-                  backgroundColor: species.palette[0],
+                  left: p.x,
+                  top: p.y,
+                  width: p.w,
+                  height: p.h,
+                  borderTopColor: FOLIO.platformBorder,
+                  backgroundColor: FOLIO.platform,
                 },
               ]}
             />
-            <Text style={{ fontSize: species.size, lineHeight: species.size * 1.1 }}>{species.emoji}</Text>
-            {startled ? <Text style={styles.startleMark}>!</Text> : null}
+          ))}
+
+          {/* end marker */}
+          <View style={[styles.endMarker, { left: LEVEL.length - 140, top: LEVEL.groundY - 120 }]}>
+            <Text style={styles.endMarkerText}>ZONA DE CAPTURA</Text>
           </View>
 
-          <View
+          {/* items */}
+          {itemViews.map((it, i) => (
+            <Animated.View
+              key={it.id}
+              style={[
+                styles.item,
+                {
+                  left: 0,
+                  top: 0,
+                  opacity: itemPos[i].opacity,
+                  transform: [{ translateX: itemPos[i].x }, { translateY: itemPos[i].y }],
+                },
+              ]}
+            >
+              <Text style={styles.itemEmoji}>{it.kind === 'bateria' ? '🔋' : '🎞️'}</Text>
+              <Text style={styles.itemLabel}>{it.kind === 'bateria' ? 'BATERÍA' : 'LENTE'}</Text>
+            </Animated.View>
+          ))}
+
+          {/* monsters */}
+          {monsterViews.map((m, i) => {
+            const def = MONSTERS[m.defId]
+            return (
+              <Animated.View
+                key={`m-${i}`}
+                style={[
+                  styles.monster,
+                  {
+                    width: def.width,
+                    height: def.height,
+                    opacity: monsterPos[i].opacity,
+                    transform: [{ translateX: monsterPos[i].x }, { translateY: monsterPos[i].y }],
+                  },
+                ]}
+              >
+                <View style={[styles.monsterGlow, { backgroundColor: def.color }]} />
+                <Text style={{ fontSize: Math.round(def.width * 0.78) }}>{def.emoji}</Text>
+                {def.kind === 'jefe' ? <Text style={styles.bossTag}>JEFE</Text> : null}
+              </Animated.View>
+            )
+          })}
+
+          {/* waves */}
+          {wavePos.map((w, i) => (
+            <Animated.View
+              key={`w-${i}`}
+              style={[
+                styles.wave,
+                {
+                  opacity: w.opacity,
+                  transform: [{ translateX: w.x }, { translateY: w.y }],
+                },
+              ]}
+            >
+              <Text style={styles.waveText}>◈◈</Text>
+            </Animated.View>
+          ))}
+
+          {/* player */}
+          <Animated.View
             style={[
-              styles.avatar,
+              styles.player,
               {
-                left: game.avatar.x - AVATAR_SIZE / 2,
-                top: game.avatar.y - AVATAR_SIZE / 2,
-                borderColor: photographer.accent,
+                opacity: playerBlink ? 0.35 : 1,
+                transform: [{ translateX: Animated.add(playerX, recoilX) }, { translateY: playerY }],
               },
             ]}
           >
-            <Text style={[styles.avatarGlyph, { color: photographer.accent }]}>{photographer.glyph}</Text>
-            <Text style={styles.avatarCam}>📷</Text>
-            <View
+            <View style={styles.playerBody}>
+              <Text style={styles.playerEmoji}>📷</Text>
+              <View style={[styles.playerCap, { borderColor: FOLIO.warm }]} />
+            </View>
+            <View style={[styles.playerDir, facing === 1 ? styles.playerDirRight : styles.playerDirLeft]}>
+              <Text style={styles.playerDirText}>{facing === 1 ? '▶' : '◀'}</Text>
+            </View>
+          </Animated.View>
+
+          {/* flash cone */}
+          {flashOn ? (
+            <Animated.View
+              pointerEvents="none"
               style={[
-                styles.avatarNose,
+                styles.flashCone,
                 {
-                  left: AVATAR_SIZE / 2 - 3 + game.avatar.faceX * 17,
-                  top: AVATAR_SIZE / 2 - 3 + game.avatar.faceY * 17,
+                  left: 0,
+                  top: 0,
+                  opacity: flashOpacity,
+                  width: flashRange,
+                  transform: [
+                    { translateX: Animated.add(playerX, new Animated.Value(facing === 1 ? GAME.playerW : -flashRange)) },
+                    { translateY: Animated.add(playerY, new Animated.Value(2)) },
+                  ],
                 },
               ]}
-            />
-          </View>
-
-          <View style={styles.aimWrap} pointerEvents="none">
-            <View style={[styles.aimPill, aim && styles.aimPillOn]}>
-              <Text style={[styles.aimText, aim && styles.aimTextOn]}>
-                {aim ? 'ENCUADRE · DISPARA' : inRange ? 'GIRA HACIA LA ESPECIE' : 'ACÉRCATE'}
-              </Text>
-            </View>
-          </View>
-
-          {missFlash ? (
-            <View style={styles.missFlash} pointerEvents="none">
-              <Text style={styles.missText}>FUERA DE ENCUADRE</Text>
-            </View>
+            >
+              <View style={[styles.flashBeam, { borderColor: FOLIO.cyan, backgroundColor: 'rgba(92,225,230,0.18)' }]} />
+              <Text style={[styles.flashText, { color: FOLIO.cyan }]}>FLASH</Text>
+            </Animated.View>
           ) : null}
-        </>
-      ) : null}
+        </Animated.View>
 
-      <Joystick onChange={setInput} disabled={disabled} />
+        {/* banner */}
+        {banner ? (
+          <View style={styles.banner} pointerEvents="none">
+            <Text style={styles.bannerText}>{banner}</Text>
+          </View>
+        ) : null}
 
-      <Pressable
-        onPress={attemptShoot}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel="Disparar obturador"
-        style={({ pressed }) => [
-          styles.shutter,
-          aim && styles.shutterOn,
-          pressed && styles.shutterPressed,
-          disabled && styles.shutterDisabled,
-        ]}
-      >
-        <View style={styles.shutterInner} />
-        <Text style={styles.shutterLabel}>DISPARAR</Text>
-      </Pressable>
-    </View>
-  )
-}
+        {/* vignette corners */}
+        <View style={[styles.corner, styles.cornerTL]} pointerEvents="none" />
+        <View style={[styles.corner, styles.cornerTR]} pointerEvents="none" />
+        <View style={[styles.corner, styles.cornerBL]} pointerEvents="none" />
+        <View style={[styles.corner, styles.cornerBR]} pointerEvents="none" />
+      </View>
 
-function Joystick({ onChange, disabled }: { onChange: (value: Vec) => void; disabled: boolean }) {
-  const [knob, setKnob] = useState<Vec>({ x: 0, y: 0 })
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
+      <Text style={styles.controlsHint}>Caza monstruos con el flash. No los toques sin cegarlos.</Text>
 
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (event) => {
-          move(event.nativeEvent.locationX, event.nativeEvent.locationY)
-        },
-        onPanResponderMove: (event) => {
-          move(event.nativeEvent.locationX, event.nativeEvent.locationY)
-        },
-        onPanResponderRelease: () => {
-          setKnob({ x: 0, y: 0 })
-          onChangeRef.current({ x: 0, y: 0 })
-        },
-        onPanResponderTerminate: () => {
-          setKnob({ x: 0, y: 0 })
-          onChangeRef.current({ x: 0, y: 0 })
-        },
-        onPanResponderTerminationRequest: () => false,
-      }),
-    [],
-  )
+      <View style={styles.controls}>
+        <View style={styles.movePad}>
+          <Text style={styles.padLabel}>MOVER</Text>
+          <View style={styles.moveRow}>
+            <Pressable
+              onPressIn={pressLeftIn}
+              onPressOut={pressLeftOut}
+              accessibilityRole="button"
+              accessibilityLabel="Mover izquierda"
+              style={({ pressed }) => [styles.ctrlBtn, styles.ctrlBtnHalf, pressed && styles.ctrlBtnPressed]}
+            >
+              <Text style={styles.ctrlBtnText}>◀</Text>
+            </Pressable>
+            <Pressable
+              onPressIn={pressRightIn}
+              onPressOut={pressRightOut}
+              accessibilityRole="button"
+              accessibilityLabel="Mover derecha"
+              style={({ pressed }) => [styles.ctrlBtn, styles.ctrlBtnHalf, pressed && styles.ctrlBtnPressed]}
+            >
+              <Text style={styles.ctrlBtnText}>▶</Text>
+            </Pressable>
+          </View>
+        </View>
 
-  const move = (locationX: number, locationY: number) => {
-    const center = JOY_SIZE / 2
-    let dx = locationX - center
-    let dy = locationY - center
-    const length = Math.hypot(dx, dy)
-    if (length > JOY_RADIUS) {
-      dx = (dx / length) * JOY_RADIUS
-      dy = (dy / length) * JOY_RADIUS
-    }
-    setKnob({ x: dx, y: dy })
-    onChangeRef.current({ x: dx / JOY_RADIUS, y: dy / JOY_RADIUS })
-  }
-
-  return (
-    <View
-      style={[styles.joystick, disabled && styles.joystickDisabled]}
-      pointerEvents={disabled ? 'none' : 'auto'}
-      {...responder.panHandlers}
-    >
-      <View
-        pointerEvents="none"
-        style={[styles.joystickKnob, { transform: [{ translateX: knob.x }, { translateY: knob.y }] }]}
-      />
-      <Text pointerEvents="none" style={styles.joystickLabel}>
-        MOVER
-      </Text>
+        <View style={styles.actionPad}>
+          <Text style={styles.padLabel}>ACCIÓN</Text>
+          <View style={styles.actionRow}>
+            <Pressable
+              onPressIn={doJump}
+              accessibilityRole="button"
+              accessibilityLabel="Saltar"
+              style={({ pressed }) => [styles.ctrlBtn, styles.jumpBtn, pressed && styles.ctrlBtnPressed]}
+            >
+              <Text style={styles.jumpText}>SALTAR</Text>
+            </Pressable>
+            <Pressable
+              onPressIn={doFlash}
+              accessibilityRole="button"
+              accessibilityLabel="Disparar flash"
+              style={({ pressed }) => [
+                styles.ctrlBtn,
+                styles.flashBtn,
+                !hud.flashReady && styles.flashBtnDisabled,
+                pressed && hud.flashReady && styles.ctrlBtnPressed,
+              ]}
+            >
+              <Text style={styles.flashBtnIcon}>⚡</Text>
+              <Text style={styles.flashBtnText}>FLASH</Text>
+              <Text style={styles.flashBtnSub}>DISPARAR</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  arena: {
-    flex: 1,
-    borderRadius: radius.xl,
+  root: { flex: 1 },
+  hud: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: '#0a0c0a',
+    borderColor: 'rgba(245,184,149,0.28)',
+    backgroundColor: FOLIO.panel,
+    borderRadius: radius.md,
+  },
+  hudBlock: { alignItems: 'center', flex: 1 },
+  hudLabel: { color: FOLIO.muted, fontSize: 8, letterSpacing: 1.4, fontFamily: fonts.sans },
+  hudValue: { color: FOLIO.text, fontSize: 14, marginTop: 2, fontFamily: fonts.sans, fontWeight: '700' },
+  hudHearts: { color: FOLIO.warm, fontSize: 12, letterSpacing: 1 },
+  viewfinder: { marginTop: 8, marginBottom: 6, paddingHorizontal: 2 },
+  viewfinderText: { color: FOLIO.cyan, fontSize: 9, letterSpacing: 1.8, fontFamily: fonts.sans },
+  viewfinderSub: { color: FOLIO.muted, fontSize: 10, marginTop: 3, fontFamily: fonts.sans },
+
+  arena: {
+    height: GAME.worldHeight,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(245,184,149,0.35)',
+    backgroundColor: FOLIO.bg,
     overflow: 'hidden',
   },
-  gridLine: { position: 'absolute', backgroundColor: 'rgba(232,216,195,0.05)' },
-  gridVertical: { top: 0, bottom: 0, width: 1 },
-  gridHorizontal: { left: 0, right: 0, height: 1 },
+  world: { position: 'absolute', left: 0, top: 0, width: LEVEL.length, height: GAME.worldHeight },
 
-  rangeCircle: { position: 'absolute', borderWidth: 1, borderStyle: 'dashed' },
-  monster: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  monsterGlow: { position: 'absolute', opacity: 0.14 },
-  startleMark: {
+  platform: {
     position: 'absolute',
-    top: -18,
-    color: colors.danger,
-    fontSize: 18,
+    borderTopWidth: 2,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderLeftColor: 'rgba(245,184,149,0.2)',
+    borderRightColor: 'rgba(245,184,149,0.2)',
+    borderBottomColor: 'rgba(0,0,0,0.35)',
+  },
+  endMarker: {
+    position: 'absolute',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,180,105,0.35)',
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(255,180,105,0.06)',
+  },
+  endMarkerText: { color: FOLIO.warm, fontSize: 8, letterSpacing: 1.6 },
+
+  item: { position: 'absolute', width: 40, height: 40, alignItems: 'center' },
+  itemEmoji: { fontSize: 22 },
+  itemLabel: { color: FOLIO.muted, fontSize: 6, letterSpacing: 0.8, marginTop: 1 },
+
+  monster: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  monsterGlow: { position: 'absolute', width: '120%', height: '120%', borderRadius: 999, opacity: 0.12 },
+  bossTag: {
+    position: 'absolute',
+    top: -12,
+    color: FOLIO.warm,
+    fontSize: 7,
+    letterSpacing: 1.2,
     fontWeight: '700',
   },
 
-  avatar: {
+  wave: {
     position: 'absolute',
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
-    borderWidth: 1.5,
-    backgroundColor: 'rgba(33,28,24,0.92)',
+    width: 34,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarGlyph: { fontSize: 18 },
-  avatarCam: { position: 'absolute', right: -6, bottom: -5, fontSize: 13 },
-  avatarNose: {
+  waveText: { color: '#A78BFA', fontSize: 16, fontWeight: '700', letterSpacing: -2 },
+
+  player: { position: 'absolute', width: GAME.playerW, height: GAME.playerH },
+  playerBody: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: FOLIO.warm,
+    backgroundColor: 'rgba(36,27,23,0.92)',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playerEmoji: { fontSize: 18 },
+  playerCap: { position: 'absolute', top: 3, width: 16, height: 4, borderTopWidth: 2, borderRadius: 2 },
+  playerDir: { position: 'absolute', top: 14 },
+  playerDirRight: { right: -10 },
+  playerDirLeft: { left: -10 },
+  playerDirText: { color: FOLIO.cyan, fontSize: 9, fontWeight: '700' },
+
+  flashCone: {
     position: 'absolute',
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.accent,
+    height: 40,
+    justifyContent: 'center',
+  },
+  flashBeam: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  flashText: {
+    position: 'absolute',
+    alignSelf: 'center',
+    fontSize: 8,
+    letterSpacing: 2,
+    fontWeight: '700',
   },
 
-  aimWrap: { position: 'absolute', top: spacing.sm, left: 0, right: 0, alignItems: 'center' },
-  aimPill: {
+  banner: {
+    position: 'absolute',
+    top: 18,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(20,15,13,0.84)',
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: FOLIO.cyan,
     borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: 'rgba(11,9,7,0.6)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
   },
-  aimPillOn: { borderColor: colors.accent, backgroundColor: 'rgba(200,155,109,0.16)' },
-  aimText: { color: colors.muted, fontSize: 8, letterSpacing: 1.3 },
-  aimTextOn: { color: colors.accent },
+  bannerText: { color: FOLIO.cyan, fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
 
-  missFlash: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(212,93,79,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  missText: { color: colors.danger, fontSize: 12, letterSpacing: 2, fontWeight: '700' },
+  corner: { position: 'absolute', width: 16, height: 16, borderColor: 'rgba(245,184,149,0.55)' },
+  cornerTL: { top: 6, left: 6, borderTopWidth: 1, borderLeftWidth: 1 },
+  cornerTR: { top: 6, right: 6, borderTopWidth: 1, borderRightWidth: 1 },
+  cornerBL: { bottom: 6, left: 6, borderBottomWidth: 1, borderLeftWidth: 1 },
+  cornerBR: { bottom: 6, right: 6, borderBottomWidth: 1, borderRightWidth: 1 },
 
-  joystick: {
-    position: 'absolute',
-    bottom: 18,
-    left: 18,
-    width: JOY_SIZE,
-    height: JOY_SIZE,
-    borderRadius: JOY_SIZE / 2,
+  controlsHint: { color: FOLIO.muted, fontSize: 10, marginTop: 8, marginBottom: 6, fontFamily: fonts.sans },
+  controls: { flexDirection: 'row', gap: 10 },
+  movePad: { flex: 1 },
+  actionPad: { flex: 1.2 },
+  padLabel: { color: FOLIO.muted, fontSize: 8, letterSpacing: 1.5, marginBottom: 6, fontFamily: fonts.sans },
+  moveRow: { flexDirection: 'row', gap: 8 },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  ctrlBtn: {
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: 'rgba(33,28,24,0.7)',
+    borderColor: 'rgba(245,184,149,0.35)',
+    backgroundColor: 'rgba(36,27,23,0.9)',
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 62,
   },
-  joystickDisabled: { opacity: 0.5 },
-  joystickKnob: {
-    width: JOY_KNOB,
-    height: JOY_KNOB,
-    borderRadius: JOY_KNOB / 2,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    backgroundColor: colors.panel2,
+  ctrlBtnHalf: { flex: 1 },
+  ctrlBtnPressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
+  ctrlBtnText: { color: FOLIO.text, fontSize: 24, fontWeight: '700' },
+  jumpBtn: { flex: 0.9 },
+  jumpText: { color: FOLIO.text, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
+  flashBtn: {
+    flex: 1.2,
+    borderColor: FOLIO.cyan,
+    backgroundColor: 'rgba(92,225,230,0.12)',
+    paddingVertical: 8,
   },
-  joystickLabel: {
-    position: 'absolute',
-    bottom: 6,
-    color: 'rgba(245,241,234,0.4)',
-    fontSize: 7,
-    letterSpacing: 1.2,
-  },
-
-  shutter: {
-    position: 'absolute',
-    bottom: 28,
-    right: 22,
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(33,28,24,0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shutterOn: { borderColor: colors.accent2, backgroundColor: 'rgba(200,155,109,0.22)' },
-  shutterPressed: { opacity: 0.72, transform: [{ scale: 0.96 }] },
-  shutterDisabled: { opacity: 0.4 },
-  shutterInner: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.accent },
-  shutterLabel: {
-    position: 'absolute',
-    bottom: -14,
-    color: colors.muted,
-    fontSize: 7,
-    letterSpacing: 1.2,
-    fontFamily: fonts.sans,
-  },
+  flashBtnDisabled: { opacity: 0.45 },
+  flashBtnIcon: { color: FOLIO.cyan, fontSize: 18 },
+  flashBtnText: { color: FOLIO.cyan, fontSize: 14, fontWeight: '900', letterSpacing: 1.2, marginTop: 2 },
+  flashBtnSub: { color: FOLIO.text, fontSize: 7, letterSpacing: 1.4, marginTop: 2 },
 })
